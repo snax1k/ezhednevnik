@@ -70,6 +70,7 @@ import com.snax1k.chekki.ui.habit.HabitsScreen
 import com.snax1k.chekki.ui.habit.HabitsViewModel
 import com.snax1k.chekki.ui.main.MainScreen
 import com.snax1k.chekki.ui.main.MainMenuSheet
+import com.snax1k.chekki.ui.main.TaskReminderSettings
 import com.snax1k.chekki.ui.main.UpdateMenuState
 import com.snax1k.chekki.ui.update.UpdateBanner
 import com.snax1k.chekki.ui.main.MainViewModel
@@ -80,6 +81,8 @@ import com.snax1k.chekki.ui.main.TaskGroup
 import com.snax1k.chekki.ui.task.TaskScreen
 import com.snax1k.chekki.ui.task.TaskViewModel
 import com.snax1k.chekki.ui.tasks.postponedMessage
+import com.snax1k.chekki.ui.theme.AppTheme
+import com.snax1k.chekki.ui.theme.ThemePicker
 import kotlinx.coroutines.launch
 import kotlinx.serialization.Serializable
 import java.time.LocalDate
@@ -132,7 +135,7 @@ data object StatsRoute : NavKey
 
 /** Корень приложения: стек экранов (Navigation 3) и переходы между ними. */
 @Composable
-fun ChekkiApp() {
+fun ChekkiApp(theme: AppTheme, onThemeChange: (AppTheme) -> Unit) {
     val container = (LocalContext.current.applicationContext as ChekkiApplication).container
     val backStack = rememberNavBackStack(MainRoute)
     // Панель новой задачи открывается поверх любого экрана. Её ViewModel живёт, пока открыто
@@ -150,6 +153,8 @@ fun ChekkiApp() {
     }
     // Меню ☰ главного экрана
     var isMenuOpen by rememberSaveable { mutableStateOf(false) }
+    var isThemePickerOpen by rememberSaveable { mutableStateOf(false) }
+    var isTaskReminderSettingsOpen by rememberSaveable { mutableStateOf(false) }
     // Панель категории: какую категорию меняем (NEW_CATEGORY — новая), null — панель закрыта
     var categorySheetFor by rememberSaveable { mutableStateOf<Long?>(null) }
     val categoryEditorViewModel = viewModel { CategoryEditorViewModel(container.taskRepository) }
@@ -495,12 +500,20 @@ fun ChekkiApp() {
             onHabits = { backStack.add(HabitsRoute) },
             onImport = { backStack.add(ImportRoute) },
             onPriorityLevels = { backStack.add(PriorityLevelsRoute) },
+            onTheme = { isThemePickerOpen = true },
+            onTaskReminders = { isTaskReminderSettingsOpen = true },
             update = UpdateMenuState(updateManager.installedVersionName, manualCheck, latestUpdate?.versionName),
             onCheckUpdates = updateManager::checkNow,
             onShowUpdate = updateManager::showLatest,
             seasonal = seasonalState,
             onSeasonalToggle = { enabled -> container.seasonalIcon.setEnabled(enabled) }
         )
+    }
+    if (isThemePickerOpen) {
+        ThemePicker(theme, onThemeChange, onDismiss = { isThemePickerOpen = false })
+    }
+    if (isTaskReminderSettingsOpen) {
+        TaskReminderSettings(container.reminderAccess, onDismiss = { isTaskReminderSettingsOpen = false })
     }
     if (categorySheetFor != null) {
         CategorySheet(

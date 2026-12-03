@@ -2,6 +2,7 @@ package com.snax1k.chekki.reminders
 
 import android.Manifest
 import android.annotation.SuppressLint
+import android.app.Notification
 import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
@@ -22,14 +23,22 @@ import java.time.LocalDate
 object TaskNotifications {
 
     private const val CHANNEL_REMINDERS = "task_reminders"
+    private const val CHANNEL_ALARM = "task_alarm"
 
     /** Каналы создаются при запуске приложения; повторное создание ничего не меняет. */
     fun createChannels(context: Context) {
-        val channel = NotificationChannelCompat.Builder(CHANNEL_REMINDERS, NotificationManagerCompat.IMPORTANCE_HIGH)
+        val reminder = NotificationChannelCompat.Builder(CHANNEL_REMINDERS, NotificationManagerCompat.IMPORTANCE_HIGH)
             .setName(context.getString(R.string.notification_channel_reminders))
             .setDescription(context.getString(R.string.notification_channel_reminders_description))
             .build()
-        NotificationManagerCompat.from(context).createNotificationChannel(channel)
+        // Звук и вибрацию будильника останавливает сервис. Канал отвечает за его видимую кнопку.
+        val alarm = NotificationChannelCompat.Builder(CHANNEL_ALARM, NotificationManagerCompat.IMPORTANCE_HIGH)
+            .setName(context.getString(R.string.notification_channel_task_alarm))
+            .setDescription(context.getString(R.string.notification_channel_task_alarm_description))
+            .setSound(null, null)
+            .setVibrationEnabled(false)
+            .build()
+        NotificationManagerCompat.from(context).createNotificationChannelsCompat(listOf(reminder, alarm))
     }
 
     /** Можно ли показывать уведомления: с Android 13 нужно разрешение, и пользователь мог выключить их в настройках. */
@@ -42,25 +51,46 @@ object TaskNotifications {
 
     fun notificationId(taskId: Long): Int = taskId.toInt()
 
-    // Разрешение проверяется в canPost
+    fun canShowAlarm(context: Context): Boolean =
+        canPost(context) && (NotificationManagerCompat.from(context).getNotificationChannel(CHANNEL_ALARM)
+            ?.importance ?: NotificationManagerCompat.IMPORTANCE_NONE) >= NotificationManagerCompat.IMPORTANCE_DEFAULT
+
+    fun show(context: Context, details: TaskWithDetails, today: LocalDate) =
+        showReminder(context, details.task.id, details.task.title, whenText(context, details, today))
+
     @SuppressLint("MissingPermission")
-    fun show(context: Context, details: TaskWithDetails, today: LocalDate) {
+    internal fun showReminder(context: Context, taskId: Long, title: String, text: String, silent: Boolean = false) {
         if (!canPost(context)) return
-        val notification = NotificationCompat.Builder(context, CHANNEL_REMINDERS)
-            .setSmallIcon(R.drawable.ic_notification)
-            .setColor(ContextCompat.getColor(context, R.color.chekki_accent))
-            .setContentTitle(details.task.title)
-            .setContentText(whenText(context, details, today))
+        val notification = builder(context, CHANNEL_REMINDERS, title, text)
             .setCategory(NotificationCompat.CATEGORY_REMINDER)
-            .setPriority(NotificationCompat.PRIORITY_HIGH)
             .setAutoCancel(true)
-            .setContentIntent(openAppIntent(context))
+            .setSilent(silent)
             .build()
-        NotificationManagerCompat.from(context).notify(notificationId(details.task.id), notification)
+        NotificationManagerCompat.from(context).notify(notificationId(taskId), notification)
     }
 
+    internal fun ringing(
+        context: Context, title: String, text: String, stop: PendingIntent, dismiss: PendingIntent
+    ): Notification =
+        builder(context, CHANNEL_ALARM, title, text)
+            .setCategory(NotificationCompat.CATEGORY_ALARM)
+            .setForegroundServiceBehavior(NotificationCompat.FOREGROUND_SERVICE_IMMEDIATE)
+            .setOngoing(true)
+            .setDeleteIntent(dismiss)
+            .addAction(R.drawable.ic_notification, context.getString(R.string.task_alarm_stop), stop)
+            .build()
+
+    private fun builder(context: Context, channel: String, title: String, text: String) =
+        NotificationCompat.Builder(context, channel)
+            .setSmallIcon(R.drawable.ic_notification)
+            .setColor(ContextCompat.getColor(context, R.color.chekki_accent))
+            .setContentTitle(title)
+            .setContentText(text)
+            .setPriority(NotificationCompat.PRIORITY_HIGH)
+            .setContentIntent(openAppIntent(context))
+
     /** «Сегодня в 19:00 · Работа», «Завтра, весь день», «Сб, 24 окт в 10:00». */
-    private fun whenText(context: Context, details: TaskWithDetails, today: LocalDate): String {
+    internal fun whenText(context: Context, details: TaskWithDetails, today: LocalDate): String {
         val date = details.task.date ?: return details.categoryName.orEmpty()
         val day = when (date) {
             today -> context.getString(R.string.quick_date_today)

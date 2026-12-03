@@ -1,6 +1,11 @@
 <resources>
     <!-- Сезонная иконка и маскот в меню ☰ (23.11.2026) -->
     <string name="menu_seasonal_icon">Сезонная иконка</string>
+    <string name="menu_theme">Тема оформления</string>
+    <string name="theme_orange">Тёмный оранжевый</string>
+    <string name="theme_blue">Холодный синий</string>
+    <string name="theme_pink">Розовый (девичий)</string>
+    <string name="theme_violet">Фиолетовый неон</string>
     <string name="menu_seasonal_icon_on">Иконка и маскот меняются по времени года</string>
     <string name="menu_seasonal_icon_off">Обычная иконка, без сезонного наряда</string>
     <string name="season_none">Обычная иконка</string>
@@ -101,6 +106,16 @@
     <!-- Уведомления -->
     <string name="notification_channel_reminders">Напоминания о задачах</string>
     <string name="notification_channel_reminders_description">Напоминания в выбранное для задачи время</string>
+    <string name="notification_channel_task_alarm">Будильник задач</string>
+    <string name="notification_channel_task_alarm_description">Показывает сработавший будильник задачи и кнопку остановки</string>
+    <string name="task_reminders_sound_vibration">Будильник со звуком и вибрацией</string>
+    <string name="task_reminders_vibration">Будильник только с вибрацией</string>
+    <string name="task_reminders_notification">Обычное уведомление</string>
+    <string name="task_reminders_alarm_duration">Будильник работает до 30 секунд. Его можно остановить в уведомлении.</string>
+    <string name="task_reminders_exact_needed">Сейчас приходят обычные уведомления. Чтобы будильник работал в фоне, разрешите точные будильники.</string>
+    <string name="task_reminders_enable_exact">Разрешить точные будильники</string>
+    <string name="task_reminders_enable_notifications">Открыть настройки уведомлений</string>
+    <string name="task_alarm_stop">Остановить будильник</string>
     <string name="notification_channel_habits">Напоминания о привычках</string>
     <string name="notification_channel_habits_description">Напоминания в выбранное для привычки время</string>
     <!-- Уведомление привычки: «2 из 6 сегодня» -->
@@ -262,6 +277,9 @@
     <!-- Действие TalkBack: «Отложить: завтра» -->
     <string name="action_postpone_to">Отложить: %1$s</string>
     <string name="task_complete">Выполнено</string>
+    <string name="task_complete_occurrence">Выполнить задачу</string>
+    <string name="task_finish_repeat">Завершить задачу</string>
+    <string name="task_finish_repeat_confirmation">Задача будет отмечена выполненной. Следующий повтор не появится.</string>
     <string name="task_return">Вернуть</string>
     <string name="task_pick_date">Выбрать дату…</string>
     <string name="task_edit_subtask">Изменить подзадачу</string>

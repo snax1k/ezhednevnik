@@ -18,7 +18,9 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.ZeroCornerSize
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -39,6 +41,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import com.snax1k.chekki.R
 import com.snax1k.chekki.ui.addtask.DragHandle
+import com.snax1k.chekki.ui.addtask.sheetContentMaxHeight
 import com.snax1k.chekki.ui.icons.ChekkiIcons
 import com.snax1k.chekki.update.ManualCheck
 import kotlinx.coroutines.launch
@@ -63,6 +66,8 @@ fun MainMenuSheet(
     onHabits: () -> Unit,
     onImport: () -> Unit,
     onPriorityLevels: () -> Unit,
+    onTheme: () -> Unit,
+    onTaskReminders: () -> Unit,
     update: UpdateMenuState,
     onCheckUpdates: () -> Unit,
     onShowUpdate: () -> Unit,
@@ -87,6 +92,8 @@ fun MainMenuSheet(
     ) {
         Column(
             Modifier
+                .heightIn(max = sheetContentMaxHeight())
+                .verticalScroll(rememberScrollState())
                 .navigationBarsPadding()
                 .padding(start = 12.dp, end = 12.dp, bottom = 16.dp)
         ) {
@@ -94,6 +101,8 @@ fun MainMenuSheet(
             MenuRow(ChekkiIcons.Habits, stringResource(R.string.menu_habits)) { then(onHabits) }
             MenuRow(ChekkiIcons.PriorityFlag, stringResource(R.string.menu_priority_levels)) { then(onPriorityLevels) }
             MenuRow(ChekkiIcons.Archive, stringResource(R.string.menu_import)) { then(onImport) }
+            MenuRow(ChekkiIcons.Sun, stringResource(R.string.menu_theme)) { then(onTheme) }
+            MenuRow(ChekkiIcons.Reminder, stringResource(R.string.notification_channel_reminders)) { then(onTaskReminders) }
             SeasonalIconRow(seasonal.enabled, onSeasonalToggle)
             UpdateRow(update, onClick = {
                 // Версия уже найдена — закрываем меню и показываем плашку; иначе проверяем, меню остаётся открытым

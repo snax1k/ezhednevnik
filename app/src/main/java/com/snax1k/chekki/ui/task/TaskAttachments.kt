@@ -15,6 +15,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalResources
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.snax1k.chekki.R
 import com.snax1k.chekki.data.db.AttachmentEntity
@@ -31,6 +32,7 @@ import java.time.format.DateTimeFormatter
 internal fun TaskAttachments(viewModel: TaskViewModel, onDeleted: (AttachmentEntity) -> Unit, modifier: Modifier = Modifier) {
     val attachments by viewModel.attachments.collectAsStateWithLifecycle()
     val context = LocalContext.current
+    val resources = LocalResources.current
     val showError: (Int) -> Unit = { message -> Toast.makeText(context, message, Toast.LENGTH_LONG).show() }
     // Файл, который сейчас снимает камера, и как назвать вложение
     var pendingCapture by rememberSaveable { mutableStateOf<String?>(null) }
@@ -44,7 +46,7 @@ internal fun TaskAttachments(viewModel: TaskViewModel, onDeleted: (AttachmentEnt
             val file = File(path)
             if (success) {
                 val (mime, name) = if (pendingIsVideo) "video/mp4" to R.string.attachments_name_video else "image/jpeg" to R.string.attachments_name_photo
-                viewModel.addRecordedAttachment(file, mime, context.getString(name, stamp()))
+                viewModel.addRecordedAttachment(file, mime, resources.getString(name, stamp()))
             } else {
                 file.delete()
             }
@@ -95,7 +97,7 @@ internal fun TaskAttachments(viewModel: TaskViewModel, onDeleted: (AttachmentEnt
             newFile = { viewModel.newAttachmentFile("m4a") },
             onRecorded = { file ->
                 isRecorderOpen = false
-                viewModel.addRecordedAttachment(file, "audio/mp4", context.getString(R.string.attachments_name_voice, stamp()))
+                viewModel.addRecordedAttachment(file, "audio/mp4", resources.getString(R.string.attachments_name_voice, stamp()))
             },
             onDismiss = { isRecorderOpen = false }
         )

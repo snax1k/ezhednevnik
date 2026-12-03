@@ -4,17 +4,19 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.ReadOnlyComposable
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
 
 private val LocalChekkiColors = staticCompositionLocalOf { DarkChekkiColors }
 
-// Светлой темы в варианте Б пока нет, поэтому приложение всегда в тёмной.
-// Системные цвета (Material You) не используем: они заменили бы палитру макета.
 @Composable
-fun ChekkiTheme(content: @Composable () -> Unit) {
-    CompositionLocalProvider(LocalChekkiColors provides DarkChekkiColors) {
+fun ChekkiTheme(theme: AppTheme = AppTheme.Orange, content: @Composable () -> Unit) {
+    val palette = theme.palette
+    CompositionLocalProvider(LocalChekkiColors provides palette.colors) {
         MaterialTheme(
-            colorScheme = DarkColorScheme,
+            colorScheme = palette.material,
             typography = Typography,
             shapes = Shapes,
             content = content
@@ -28,4 +30,14 @@ object ChekkiTheme {
         @Composable
         @ReadOnlyComposable
         get() = LocalChekkiColors.current
+}
+
+/** Цвет значка или текста на поверхности. Исходный цвет остаётся в палитре и в базе. */
+@Composable
+internal fun surfaceAccent(color: Color): Color {
+    val scheme = MaterialTheme.colorScheme
+    val surface = scheme.surfaceContainerHighest
+    return remember(color, surface) {
+        if (surface.luminance() > 0.5f) color.onLightSurface(surface) else color
+    }
 }

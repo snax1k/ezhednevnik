@@ -6,6 +6,10 @@
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <!-- Точные будильники: пользователь включает сам в «Будильники и напоминания», без них напоминание может опоздать -->
     <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SYSTEM_EXEMPTED" />
+    <uses-permission android:name="android.permission.VIBRATE" />
+    <uses-permission android:name="android.permission.WAKE_LOCK" />
     <!-- После перезагрузки будильники нужно поставить заново -->
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
     <!-- Запись голоса во вложение задачи: спрашивается, когда открывают диктофон -->
@@ -111,6 +115,11 @@
         <receiver
             android:name=".reminders.ReminderReceiver"
             android:exported="false" />
+
+        <service
+            android:name=".reminders.TaskAlarmService"
+            android:exported="false"
+            android:foregroundServiceType="systemExempted" />
 
         <!-- Будильник привычки и кнопка «Отметить» в её уведомлении -->
         <receiver

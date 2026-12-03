@@ -208,6 +208,11 @@ class TaskViewModel(
         viewModelScope.launch { repository.toggleDone(taskId) }
     }
 
+    fun finishRecurringTask() {
+        if (hasChanges || isSaving || isClosing) return
+        viewModelScope.launch { repository.finishRecurringTask(taskId) }
+    }
+
     fun toggleSubtask(row: SubtaskRowUi) = updateSubtask(row.key) { it.copy(done = !it.done) }
 
     /** Добавляет пустую строку в конец и начинает её правку. Вторую пустую строку не добавляет. */

@@ -67,6 +67,7 @@ import com.snax1k.chekki.ui.components.formatShortWeekday
 import com.snax1k.chekki.ui.components.formatTime
 import com.snax1k.chekki.ui.icons.ChekkiIcons
 import com.snax1k.chekki.ui.tasks.Priority
+import com.snax1k.chekki.ui.tasks.priorityColor
 import com.snax1k.chekki.ui.theme.ChekkiTheme
 import java.time.LocalDate
 import java.time.LocalTime
@@ -456,7 +457,7 @@ internal fun List<Priority>.levelOf(id: Long): Priority? = firstOrNull { it.id =
 /** Цвет флажка уровня; без приоритета — вторичный текст. */
 @Composable
 internal fun priorityTint(level: Priority?): Color =
-    level?.let { Color(it.color) } ?: MaterialTheme.colorScheme.onSurfaceVariant
+    level?.let { priorityColor(it) } ?: MaterialTheme.colorScheme.onSurfaceVariant
 
 /** Название уровня или «Нет». */
 @Composable

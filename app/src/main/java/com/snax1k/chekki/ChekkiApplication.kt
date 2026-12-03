@@ -18,6 +18,7 @@ import com.snax1k.chekki.reminders.HabitNotifications
 import com.snax1k.chekki.reminders.ReminderAccess
 import com.snax1k.chekki.reminders.ReminderScheduler
 import com.snax1k.chekki.reminders.TaskNotifications
+import com.snax1k.chekki.ui.theme.ThemeSettings
 import com.snax1k.chekki.update.UpdateManager
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -73,8 +74,10 @@ class AppContainer(context: Context) {
     /** Файлы вложений задач. */
     val attachmentStore: AttachmentStore by lazy { AttachmentStore(appContext) }
 
-    /** Обновление приложения из выпусков на GitHub. */
+    val themeSettings: ThemeSettings by lazy { ThemeSettings(appContext) }
     val seasonalIcon: SeasonalIcon by lazy { SeasonalIcon(appContext) }
+
+    /** Обновление приложения из выпусков на GitHub. */
     val updateManager: UpdateManager by lazy { UpdateManager(appContext, applicationScope) { database } }
 
     /** Сегодняшняя дата, меняется в полночь. */

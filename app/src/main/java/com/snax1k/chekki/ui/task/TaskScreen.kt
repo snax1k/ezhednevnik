@@ -86,6 +86,7 @@ import com.snax1k.chekki.ui.addtask.CategoryOption
 import com.snax1k.chekki.ui.addtask.CategoryRow
 import com.snax1k.chekki.ui.addtask.DateTimeRow
 import com.snax1k.chekki.ui.addtask.ExactAlarmDialog
+import com.snax1k.chekki.ui.addtask.FieldRow
 import com.snax1k.chekki.ui.addtask.FieldRowPlacement
 import com.snax1k.chekki.ui.addtask.NotificationsOffHint
 import com.snax1k.chekki.ui.addtask.OptionsRow
@@ -106,6 +107,7 @@ import com.snax1k.chekki.ui.addtask.reminderLabel
 import com.snax1k.chekki.ui.addtask.reminderOptions
 import com.snax1k.chekki.ui.components.CardProgressBar
 import com.snax1k.chekki.ui.components.SquareIconButton
+import com.snax1k.chekki.ui.components.formatDayMonth
 import com.snax1k.chekki.ui.icons.ChekkiIcons
 import com.snax1k.chekki.ui.main.TaskGroup
 import com.snax1k.chekki.ui.tasks.PostponeMenu
@@ -140,6 +142,7 @@ fun TaskScreen(
     val notifications = rememberNotificationAccess()
     var showExactAlarmDialog by remember { mutableStateOf(false) }
     var showDiscardDialog by remember { mutableStateOf(false) }
+    var showFinishDialog by rememberSaveable { mutableStateOf(false) }
     val hasChanges = viewModel.hasChanges
     // С несохранёнными правками «Назад» (стрелка и системный жест) сначала спрашивает
     val guardedBack: () -> Unit = { if (viewModel.hasChanges) showDiscardDialog = true else onBack() }
@@ -159,6 +162,7 @@ fun TaskScreen(
         onDelete = { viewModel.delete(onDeleted) },
         onPostpone = { date -> viewModel.postpone(date, onPostponed) },
         onToggleDone = viewModel::toggleDone,
+        onFinishRepeat = { showFinishDialog = true },
         onTitleChange = viewModel::onTitleChange,
         onTitleEditEnd = viewModel::onTitleEditEnd,
         onNoteChange = viewModel::onNoteChange,
@@ -207,6 +211,24 @@ fun TaskScreen(
         )
     }
 
+    if (showFinishDialog && !isDone && !hasChanges) {
+        AlertDialog(
+            onDismissRequest = { showFinishDialog = false },
+            title = { Text(stringResource(R.string.task_finish_repeat)) },
+            text = { Text(stringResource(R.string.task_finish_repeat_confirmation)) },
+            confirmButton = {
+                TextButton(onClick = {
+                    showFinishDialog = false
+                    viewModel.finishRecurringTask()
+                }) { Text(stringResource(R.string.task_finish_repeat)) }
+            },
+            dismissButton = {
+                TextButton(onClick = { showFinishDialog = false }) {
+                    Text(stringResource(R.string.action_cancel))
+                }
+            }
+        )
+    }
     if (showDiscardDialog) {
         DiscardChangesDialog(
             onDiscard = {
@@ -253,6 +275,7 @@ private fun TaskContent(
     onDelete: () -> Unit,
     onPostpone: (LocalDate) -> Unit,
     onToggleDone: () -> Unit,
+    onFinishRepeat: () -> Unit,
     onTitleChange: (String) -> Unit,
     onTitleEditEnd: () -> Unit,
     onNoteChange: (String) -> Unit,
@@ -292,6 +315,7 @@ private fun TaskContent(
                     priorityLevels = priorityLevels,
                     today = today,
                     onToggleDone = onToggleDone,
+                    onFinishRepeat = onFinishRepeat,
                     onPostpone = onPostpone,
                     onPostponePickDate = { pickerStep = PickerStep.PostponeDate },
                     onTitleChange = onTitleChange,
@@ -364,6 +388,7 @@ private fun ColumnScope.TaskBody(
     priorityLevels: List<Priority>,
     today: LocalDate,
     onToggleDone: () -> Unit,
+    onFinishRepeat: () -> Unit,
     onPostpone: (LocalDate) -> Unit,
     onPostponePickDate: () -> Unit,
     onTitleChange: (String) -> Unit,
@@ -438,6 +463,7 @@ private fun ColumnScope.TaskBody(
     }
     BottomButtons(
         isDone = isDone,
+        isRepeating = draft.repeat.unit != RepeatUnit.None,
         hasChanges = hasChanges,
         isSaving = isSaving,
         onSave = onSave,
@@ -445,6 +471,7 @@ private fun ColumnScope.TaskBody(
         date = date,
         today = today,
         onToggleDone = onToggleDone,
+        onFinishRepeat = onFinishRepeat,
         onPostpone = onPostpone,
         onPostponePickDate = onPostponePickDate
     )
@@ -591,7 +618,12 @@ private fun PropertiesCard(
         }
         RowDivider()
         var showRepeat by rememberSaveable { mutableStateOf(false) }
-        RepeatRow(rule = draft.repeat, today = today, onClick = { showRepeat = true }, placement = FieldRowPlacement.Card)
+        RepeatRow(
+            rule = draft.repeat.copy(until = null),
+            today = today,
+            onClick = { showRepeat = true },
+            placement = FieldRowPlacement.Card
+        )
         if (showRepeat) {
             RepeatSheet(
                 rule = draft.repeat,
@@ -600,6 +632,15 @@ private fun PropertiesCard(
                 onDismiss = { showRepeat = false },
                 onDone = { rule, nextDate -> onRepeatSelect(rule, nextDate) },
                 onClear = { onRepeatSelect(RepeatRule.None, null) }
+            )
+        }
+        if (date != null && draft.repeat.unit != RepeatUnit.None) {
+            RowDivider()
+            RepeatUntilRow(
+                until = draft.repeat.until,
+                taskDate = date,
+                today = today,
+                onSelect = { until -> onRepeatSelect(draft.repeat.copy(until = until), null) }
             )
         }
         RowDivider()
@@ -621,6 +662,58 @@ private fun PropertiesCard(
             selectedId = draft.categoryId,
             onSelect = onCategorySelect,
             placement = FieldRowPlacement.Card
+        )
+    }
+}
+
+@Composable
+private fun RepeatUntilRow(
+    until: LocalDate?,
+    taskDate: LocalDate,
+    today: LocalDate,
+    onSelect: (LocalDate?) -> Unit
+) {
+    var expanded by remember { mutableStateOf(false) }
+    var pickingDate by rememberSaveable { mutableStateOf(false) }
+    Box {
+        FieldRow(
+            icon = ChekkiIcons.Calendar,
+            label = stringResource(R.string.repeat_until),
+            onClick = { if (until == null) pickingDate = true else expanded = true },
+            placement = FieldRowPlacement.Card
+        ) {
+            Text(
+                until?.let { formatDayMonth(it, today) } ?: stringResource(R.string.repeat_until_forever),
+                style = MaterialTheme.typography.bodyLarge
+            )
+        }
+        DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
+            DropdownMenuItem(
+                text = { Text(stringResource(R.string.task_pick_date)) },
+                onClick = {
+                    expanded = false
+                    pickingDate = true
+                }
+            )
+            DropdownMenuItem(
+                text = { Text(stringResource(R.string.repeat_until_forever)) },
+                onClick = {
+                    expanded = false
+                    onSelect(null)
+                }
+            )
+        }
+    }
+    if (pickingDate) {
+        TaskDatePickerDialog(
+            initialDate = until?.coerceAtLeast(taskDate) ?: maxOf(today, taskDate),
+            firstSelectableDate = taskDate,
+            onDismiss = { pickingDate = false },
+            onNext = { picked ->
+                pickingDate = false
+                onSelect(picked)
+            },
+            confirmLabel = R.string.action_done
         )
     }
 }
@@ -890,12 +983,12 @@ private fun RowDivider() {
 }
 
 /**
- * Кнопки внизу, как в макете: «Отложить» и «Выполнено» поровну. У выполненной задачи —
- * одна «Вернуть»: откладывать выполненное незачем.
+ * У повтора два действия: выполнить текущую задачу или закончить серию. «Отложить» остаётся доступно.
  */
 @Composable
 private fun BottomButtons(
     isDone: Boolean,
+    isRepeating: Boolean,
     hasChanges: Boolean,
     isSaving: Boolean,
     onSave: () -> Unit,
@@ -903,68 +996,108 @@ private fun BottomButtons(
     date: LocalDate?,
     today: LocalDate,
     onToggleDone: () -> Unit,
+    onFinishRepeat: () -> Unit,
     onPostpone: (LocalDate) -> Unit,
     onPostponePickDate: () -> Unit
 ) {
     val colors = ChekkiTheme.colors
-    var postponeMenuOpen by remember { mutableStateOf(false) }
+    val scheme = MaterialTheme.colorScheme
+    val padding = Modifier
+        .navigationBarsPadding()
+        .padding(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 12.dp)
+        .fillMaxWidth()
     Column(Modifier.background(MaterialTheme.colorScheme.background)) {
         HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-        Row(
-            Modifier
-                .navigationBarsPadding()
-                .padding(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 16.dp)
-                .fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(12.dp)
-        ) {
-            // Есть несохранённые правки — вместо «Отложить / Выполнено» «Отменить / Сохранить» (решено 23.11.2026)
-            if (hasChanges) {
+        when {
+            hasChanges -> Row(padding, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 BottomButton(
                     icon = null,
                     text = stringResource(R.string.task_cancel_changes),
-                    background = MaterialTheme.colorScheme.surfaceContainerHigh,
-                    contentColor = MaterialTheme.colorScheme.onSurface,
+                    background = scheme.surfaceContainerHigh,
+                    contentColor = scheme.onSurface,
                     onClick = onCancel,
                     modifier = Modifier.weight(1f)
                 )
                 BottomButton(
                     icon = ChekkiIcons.Check,
                     text = stringResource(R.string.task_save),
-                    background = MaterialTheme.colorScheme.primary,
-                    contentColor = MaterialTheme.colorScheme.onPrimary,
+                    background = scheme.primary,
+                    contentColor = scheme.onPrimary,
                     onClick = { if (!isSaving) onSave() },
                     modifier = Modifier.weight(1f)
                 )
-                return@Row
             }
-            if (!isDone) {
-                Box(Modifier.weight(1f)) {
-                    BottomButton(
-                        icon = ChekkiIcons.Postpone,
-                        text = stringResource(R.string.task_postpone),
-                        background = MaterialTheme.colorScheme.surfaceContainerHigh,
-                        contentColor = MaterialTheme.colorScheme.onSurface,
-                        onClick = { postponeMenuOpen = true }
-                    )
-                    PostponeMenu(
-                        expanded = postponeMenuOpen,
-                        onDismiss = { postponeMenuOpen = false },
-                        today = today,
-                        currentDate = date,
-                        onSelect = onPostpone,
-                        onPickDate = onPostponePickDate
-                    )
-                }
-            }
-            BottomButton(
-                icon = if (isDone) null else ChekkiIcons.Check,
-                text = stringResource(if (isDone) R.string.task_return else R.string.task_complete),
-                background = if (isDone) MaterialTheme.colorScheme.surfaceContainerHigh else colors.taskDone,
-                contentColor = if (isDone) MaterialTheme.colorScheme.onSurface else colors.onTaskDone,
+            isDone -> BottomButton(
+                icon = null,
+                text = stringResource(R.string.task_return),
+                background = scheme.surfaceContainerHigh,
+                contentColor = scheme.onSurface,
                 onClick = onToggleDone,
-                modifier = Modifier.weight(1f)
+                modifier = padding
+            )
+            isRepeating -> Column(padding, verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                BottomButton(
+                    icon = ChekkiIcons.Check,
+                    text = stringResource(R.string.task_complete_occurrence),
+                    background = colors.taskDone,
+                    contentColor = colors.onTaskDone,
+                    onClick = onToggleDone
+                )
+                BottomButton(
+                    icon = ChekkiIcons.PriorityFlag,
+                    text = stringResource(R.string.task_finish_repeat),
+                    background = scheme.primaryContainer,
+                    contentColor = scheme.onPrimaryContainer,
+                    onClick = onFinishRepeat
+                )
+                PostponeButton(date, today, onPostpone, onPostponePickDate, Modifier.align(Alignment.CenterHorizontally), compact = true)
+            }
+            else -> Row(padding, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                PostponeButton(date, today, onPostpone, onPostponePickDate, Modifier.weight(1f))
+                BottomButton(
+                    icon = ChekkiIcons.Check,
+                    text = stringResource(R.string.task_complete),
+                    background = colors.taskDone,
+                    contentColor = colors.onTaskDone,
+                    onClick = onToggleDone,
+                    modifier = Modifier.weight(1f)
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun PostponeButton(
+    date: LocalDate?,
+    today: LocalDate,
+    onPostpone: (LocalDate) -> Unit,
+    onPickDate: () -> Unit,
+    modifier: Modifier = Modifier,
+    compact: Boolean = false
+) {
+    var expanded by remember { mutableStateOf(false) }
+    val text = stringResource(R.string.task_postpone)
+    Box(modifier) {
+        if (compact) {
+            TextButton(onClick = { expanded = true }) { Text(text) }
+        } else {
+            BottomButton(
+                icon = ChekkiIcons.Postpone,
+                text = text,
+                background = MaterialTheme.colorScheme.surfaceContainerHigh,
+                contentColor = MaterialTheme.colorScheme.onSurface,
+                onClick = { expanded = true }
             )
         }
+        PostponeMenu(
+            expanded = expanded,
+            onDismiss = { expanded = false },
+            today = today,
+            currentDate = date,
+            onSelect = onPostpone,
+            onPickDate = onPickDate
+        )
     }
 }
 
@@ -980,10 +1113,11 @@ private fun BottomButton(
     Row(
         modifier
             .fillMaxWidth()
-            .height(56.dp)
+            .heightIn(min = 52.dp)
             .clip(MaterialTheme.shapes.medium)
             .background(background)
-            .clickable(role = Role.Button, onClick = onClick),
+            .clickable(role = Role.Button, onClick = onClick)
+            .padding(horizontal = 8.dp, vertical = 10.dp),
         horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
         verticalAlignment = Alignment.CenterVertically
     ) {
@@ -1048,6 +1182,7 @@ private fun TaskContentPreview() {
             onDelete = {},
             onPostpone = {},
             onToggleDone = {},
+            onFinishRepeat = {},
             onTitleChange = {},
             onTitleEditEnd = {},
             onNoteChange = {},

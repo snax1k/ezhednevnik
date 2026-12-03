@@ -18,9 +18,9 @@ android {
         applicationId = "com.snax1k.chekki"
         minSdk = 26
         targetSdk = 37
-        versionCode = 11
+        versionCode = 12
         // 0.1 — первая рабочая версия на телефоне, ещё не выпуск; с 0.4 выпуски — на GitHub (tools/release.py)
-        versionName = "0.11"
+        versionName = "0.12"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }

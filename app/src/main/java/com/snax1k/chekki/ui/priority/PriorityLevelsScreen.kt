@@ -71,6 +71,7 @@ import com.snax1k.chekki.ui.addtask.SaveButton
 import com.snax1k.chekki.ui.addtask.sheetContentMaxHeight
 import com.snax1k.chekki.ui.category.ColorPicker
 import com.snax1k.chekki.ui.category.categoryColor
+import com.snax1k.chekki.ui.category.categorySwatchColor
 import com.snax1k.chekki.ui.category.rememberCategoryOrderState
 import com.snax1k.chekki.ui.components.SquareIconButton
 import com.snax1k.chekki.ui.habit.SectionLabel
@@ -78,6 +79,7 @@ import com.snax1k.chekki.ui.habit.SheetHeader
 import com.snax1k.chekki.ui.icons.ChekkiIcons
 import com.snax1k.chekki.ui.tasks.Priority
 import com.snax1k.chekki.ui.theme.ChekkiTheme
+import com.snax1k.chekki.ui.theme.surfaceAccent
 import kotlinx.coroutines.launch
 
 /**
@@ -195,7 +197,7 @@ private fun LevelRow(
     dragHandle: Modifier,
     modifier: Modifier = Modifier
 ) {
-    val color = Color(level.color)
+    val color = surfaceAccent(Color(level.color))
     val scale by animateFloatAsState(if (isDragged) 1.03f else 1f, label = "priorityRowScale")
     val moveUpLabel = stringResource(R.string.habit_move_up)
     val moveDownLabel = stringResource(R.string.habit_move_down)
@@ -290,6 +292,7 @@ fun PriorityLevelSheet(viewModel: PriorityLevelsViewModel, onDeleted: (DeletedPr
         scope.launch { sheetState.hide() }.invokeOnCompletion { viewModel.close() }
     }
     val color = categoryColor(draft.colorCode)
+    val storedColor = categorySwatchColor(draft.colorCode)
     val nameFocus = remember { FocusRequester() }
     if (draft.id == null) {
         LaunchedEffect(Unit) { nameFocus.requestFocus() }
@@ -371,7 +374,7 @@ fun PriorityLevelSheet(viewModel: PriorityLevelsViewModel, onDeleted: (DeletedPr
             HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
             SaveButton(
                 enabled = draft.canSave,
-                onClick = { viewModel.save(color.toArgb(), onSaved = hideAndClose) },
+                onClick = { viewModel.save(storedColor.toArgb(), onSaved = hideAndClose) },
                 text = stringResource(if (draft.id == null) R.string.priority_level_add else R.string.habit_save),
                 modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 16.dp)
             )

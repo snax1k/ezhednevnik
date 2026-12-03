@@ -68,6 +68,7 @@ import com.snax1k.chekki.ui.components.formatShortDate
 import com.snax1k.chekki.ui.icons.ChekkiIcons
 import com.snax1k.chekki.ui.theme.ChekkiTheme
 import com.snax1k.chekki.ui.theme.TrackerColors
+import com.snax1k.chekki.ui.theme.surfaceAccent
 import kotlinx.coroutines.launch
 import java.time.DayOfWeek
 import java.time.Instant
@@ -284,7 +285,7 @@ private fun DayProgress(
             modifier = Modifier.clearAndSetSemantics { contentDescription = description }
         ) {
             if (day.isComplete) {
-                Icon(ChekkiIcons.Check, contentDescription = null, Modifier.size(22.dp), tint = colors.fill)
+                Icon(ChekkiIcons.Check, contentDescription = null, Modifier.size(22.dp), tint = surfaceAccent(colors.fill))
             }
             Text(
                 text = buildAnnotatedString {
@@ -346,7 +347,8 @@ private fun ProgressRing(
 ) {
     val progress = if (day.target > 0) (day.count.toFloat() / day.target).coerceIn(0f, 1f) else 0f
     val animated by animateFloatAsState(progress, label = "habitDayProgress")
-    val track = colors.fill.copy(alpha = 0.22f)
+    val ring = surfaceAccent(colors.fill)
+    val track = ring.copy(alpha = 0.22f)
     Box(modifier.size(size), contentAlignment = Alignment.Center) {
         Canvas(Modifier.fillMaxSize()) {
             val stroke = strokeWidth.toPx()
@@ -354,7 +356,7 @@ private fun ProgressRing(
             drawCircle(track, radius = radius, style = Stroke(stroke))
             if (animated > 0f) {
                 drawArc(
-                    color = colors.fill,
+                    color = ring,
                     startAngle = -90f,
                     sweepAngle = 360f * animated,
                     useCenter = false,

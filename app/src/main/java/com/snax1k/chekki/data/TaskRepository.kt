@@ -9,6 +9,7 @@ import com.snax1k.chekki.data.db.SearchableTask
 import com.snax1k.chekki.data.db.ChekkiDatabase
 import com.snax1k.chekki.data.db.GroupCounts
 import com.snax1k.chekki.data.db.RepeatRule
+import com.snax1k.chekki.data.db.RepeatUnit
 import com.snax1k.chekki.data.db.SubtaskEntity
 import com.snax1k.chekki.data.db.TaskEntity
 import com.snax1k.chekki.data.db.AttachmentEntity
@@ -421,12 +422,20 @@ class TaskRepository(
      * Выполненная повторяющаяся задача остаётся выполненной, а рядом создаётся копия на следующую дату
      * с неотмеченными подзадачами. Если отметку снять, эта копия удаляется, пока её саму не выполнили.
      */
-    suspend fun toggleDone(taskId: Long, today: LocalDate = LocalDate.now(), now: Instant = Instant.now()) {
+    suspend fun toggleDone(taskId: Long, today: LocalDate = LocalDate.now(), now: Instant = Instant.now()) =
+        changeCompletion(taskId, today, now, finishRepeat = false)
+
+    /** Завершает текущую задачу без следующей копии. «Вернуть» снова делает её активной с тем же правилом. */
+    suspend fun finishRecurringTask(taskId: Long, now: Instant = Instant.now()) =
+        changeCompletion(taskId, LocalDate.now(), now, finishRepeat = true)
+
+    private suspend fun changeCompletion(taskId: Long, today: LocalDate, now: Instant, finishRepeat: Boolean) {
         // Будильники трогаем после транзакции, когда изменения уже в базе
         val remindersToUpdate = mutableListOf<TaskEntity>()
         val remindersToCancel = mutableListOf<Long>()
         database.withTransaction {
             val task = taskDao.getTask(taskId) ?: return@withTransaction
+            if (finishRepeat && (task.isDone || task.repeat.unit == RepeatUnit.None)) return@withTransaction
             if (task.isDone) {
                 taskDao.setDone(taskId, isDone = false, completedAt = null)
                 remindersToCancel += taskDao.getOpenRepeatIds(taskId)
@@ -436,6 +445,7 @@ class TaskRepository(
             }
             taskDao.setDone(taskId, isDone = true, completedAt = now)
             remindersToCancel += taskId
+            if (finishRepeat) return@withTransaction
             val nextDate = task.date?.let { task.repeat.nextOccurrence(after = it, notBefore = today) }
                 ?: return@withTransaction
             val copy = task.copy(

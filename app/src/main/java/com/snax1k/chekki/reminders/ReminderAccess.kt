@@ -6,7 +6,21 @@ import android.content.Intent
 import android.net.Uri
 import android.os.Build
 import android.provider.Settings
+import androidx.annotation.StringRes
 import androidx.core.content.edit
+import com.snax1k.chekki.R
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.asStateFlow
+
+enum class TaskReminderMode(val key: String, @param:StringRes val label: Int) {
+    Alarm("alarm", R.string.task_reminders_sound_vibration),
+    Vibrate("vibrate", R.string.task_reminders_vibration),
+    Notification("notification", R.string.task_reminders_notification);
+
+    companion object {
+        fun fromKey(key: String?): TaskReminderMode = entries.firstOrNull { it.key == key } ?: Alarm
+    }
+}
 
 /** Разрешения напоминаний для панели новой задачи и переходы в системные настройки. */
 class ReminderAccess(context: Context) {
@@ -14,6 +28,15 @@ class ReminderAccess(context: Context) {
     private val appContext = context.applicationContext
     private val alarmManager: AlarmManager = appContext.getSystemService(AlarmManager::class.java)
     private val preferences = appContext.getSharedPreferences(PREFERENCES, Context.MODE_PRIVATE)
+    private val selectedTaskMode = MutableStateFlow(
+        TaskReminderMode.fromKey(preferences.getString(KEY_TASK_MODE, null))
+    )
+    val taskMode = selectedTaskMode.asStateFlow()
+
+    fun selectTaskMode(mode: TaskReminderMode) {
+        preferences.edit { putString(KEY_TASK_MODE, mode.key) }
+        selectedTaskMode.value = mode
+    }
 
     fun canScheduleExactAlarms(): Boolean = canScheduleExactAlarms(alarmManager)
 
@@ -25,6 +48,7 @@ class ReminderAccess(context: Context) {
     private companion object {
         const val PREFERENCES = "reminders"
         const val KEY_EXACT_ALARM_EXPLAINED = "exact_alarm_explained"
+        const val KEY_TASK_MODE = "task_mode"
     }
 }
 

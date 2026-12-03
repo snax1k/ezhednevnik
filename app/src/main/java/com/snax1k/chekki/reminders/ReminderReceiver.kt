@@ -8,7 +8,7 @@ import kotlinx.coroutines.launch
 import java.time.LocalDate
 import java.time.ZoneId
 
-/** Срабатывает по будильнику задачи и показывает уведомление, если напоминание ещё актуально. */
+/** Запускает будильник или уведомление, если напоминание ещё актуально. */
 class ReminderReceiver : BroadcastReceiver() {
 
     override fun onReceive(context: Context, intent: Intent) {
@@ -23,8 +23,13 @@ class ReminderReceiver : BroadcastReceiver() {
                 val details = container.taskRepository.getTaskWithDetails(taskId) ?: return@launch
                 // Задачу могли выполнить или перенести, а будильник остался — тогда молчим
                 val actualTrigger = details.task.reminderTrigger(ZoneId.systemDefault())?.toEpochMilli()
-                if (actualTrigger == triggerAt) {
-                    TaskNotifications.show(context, details, LocalDate.now())
+                if (actualTrigger != triggerAt) return@launch
+                val today = LocalDate.now()
+                val access = container.reminderAccess
+                val ring = access.taskMode.value != TaskReminderMode.Notification &&
+                    access.canScheduleExactAlarms() && TaskNotifications.canShowAlarm(context)
+                if (!ring || !TaskAlarmService.start(context, details, triggerAt, today)) {
+                    TaskNotifications.show(context, details, today)
                 }
             } finally {
                 pendingResult.finish()

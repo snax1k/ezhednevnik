@@ -47,6 +47,7 @@ import com.snax1k.chekki.ui.components.formatTime
 import com.snax1k.chekki.ui.category.categoryColor
 import com.snax1k.chekki.ui.icons.ChekkiIcons
 import com.snax1k.chekki.ui.theme.ChekkiTheme
+import com.snax1k.chekki.ui.theme.surfaceAccent
 import java.time.LocalDate
 
 /**
@@ -284,4 +285,5 @@ private fun DetailText(text: String) {
 }
 
 /** Цвет флажка уровня важности. */
-internal fun priorityColor(priority: Priority): Color = Color(priority.color)
+@Composable
+internal fun priorityColor(priority: Priority): Color = surfaceAccent(Color(priority.color))

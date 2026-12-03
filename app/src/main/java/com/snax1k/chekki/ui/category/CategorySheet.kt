@@ -302,7 +302,7 @@ internal fun ColorPicker(selected: Int, onSelect: (Int) -> Unit) {
     }
     if (isCustomOpen) {
         ColorPickerDialog(
-            initial = categoryColor(selected),
+            initial = categorySwatchColor(selected),
             onDismiss = { isCustomOpen = false },
             onPick = { color ->
                 isCustomOpen = false

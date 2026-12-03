@@ -9,6 +9,7 @@ import com.snax1k.chekki.R
 import com.snax1k.chekki.data.db.CategoryIcon
 import com.snax1k.chekki.ui.icons.ChekkiIcons
 import com.snax1k.chekki.ui.theme.ChekkiTheme
+import com.snax1k.chekki.ui.theme.surfaceAccent
 
 /** Картинка иконки категории. */
 val CategoryIcon.vector: ImageVector
@@ -162,7 +163,10 @@ val CategoryColorLabels: List<Int> = listOf(
  * свой цвет ARGB (непрозрачный цвет как Int всегда отрицательный). Решено 29.10.2026 вместо новой колонки.
  */
 @Composable
-fun categoryColor(code: Int): Color {
+fun categoryColor(code: Int): Color = surfaceAccent(categorySwatchColor(code))
+
+@Composable
+internal fun categorySwatchColor(code: Int): Color {
     if (isCustomCategoryColor(code)) return Color(code)
     val palette = ChekkiTheme.colors.categories
     return palette[code.mod(palette.size)]
