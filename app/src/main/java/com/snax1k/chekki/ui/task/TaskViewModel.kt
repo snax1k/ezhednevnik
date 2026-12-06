@@ -188,7 +188,10 @@ class TaskViewModel(
 
     fun onQuickDateSelect(quickDate: QuickDate) = edit { it.withQuickDate(quickDate) }
 
-    fun onDatePick(date: LocalDate) = edit { it.withDate(date, today = LocalDate.now()) }
+    fun onDatePick(date: LocalDate) {
+        val today = LocalDate.now()
+        if (date >= today) edit { it.withDate(date, today) }
+    }
 
     /** Время из циферблата; null — на весь день. */
     fun onTimePick(time: LocalTime?) = edit { it.withTime(time) }
@@ -198,8 +201,10 @@ class TaskViewModel(
     fun onPrioritySelect(priority: Long) = edit { it.copy(priority = priority) }
 
     /** Повтор из окна «Повтор»; [nextDate] — «Следующая задача», станет датой задачи. */
-    fun onRepeatSelect(repeat: RepeatRule, nextDate: LocalDate?) =
-        edit { it.withRepeat(repeat, nextDate, today = LocalDate.now()) }
+    fun onRepeatSelect(repeat: RepeatRule, nextDate: LocalDate?) {
+        val today = LocalDate.now()
+        if (nextDate == null || nextDate >= today) edit { it.withRepeat(repeat, nextDate, today) }
+    }
 
     /** Напоминание за сколько минут; null — без напоминания. */
     fun onReminderSelect(minutesBefore: Int?) = edit { it.withReminder(minutesBefore) }
@@ -270,6 +275,9 @@ class TaskViewModel(
         val current = draft ?: return
         val saved = savedDraft ?: return
         if (isSaving || isClosing) return
+        val today = LocalDate.now()
+        val targetDate = current.dateFor(today)
+        if (targetDate != null && targetDate < today && targetDate != saved.dateFor(today)) return
         finishSubtaskEdit()
         isSaving = true
         val rows = subtasksForSave(subtasks, savedSubtasks)
@@ -320,7 +328,8 @@ class TaskViewModel(
         if (isClosing) return
         isClosing = true
         viewModelScope.launch {
-            repository.moveTask(taskId, date)?.let(onPostponed)
+            val moved = repository.moveTask(taskId, date)
+            if (moved == null) isClosing = false else onPostponed(moved)
         }
     }
 

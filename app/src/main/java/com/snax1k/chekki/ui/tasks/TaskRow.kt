@@ -70,7 +70,7 @@ fun TaskRow(
         label = "taskTitleColor"
     )
     val openLabel = stringResource(R.string.task_open)
-    val changeDateLabel = stringResource(R.string.task_change_date)
+    val actionsLabel = stringResource(R.string.task_actions_title)
     Row(
         modifier
             .fillMaxWidth()
@@ -82,7 +82,7 @@ fun TaskRow(
                     Modifier.combinedClickable(
                         onClickLabel = openLabel,
                         role = Role.Button,
-                        onLongClickLabel = if (onLongClick != null) changeDateLabel else null,
+                        onLongClickLabel = if (onLongClick != null) actionsLabel else null,
                         onLongClick = onLongClick,
                         onClick = onClick
                     )

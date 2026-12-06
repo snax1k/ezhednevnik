@@ -12,11 +12,27 @@ internal class VisibleUi {
 
     fun click(id: Int) = click(context.getString(id))
 
-    fun click(label: String) {
-        await("Нажатие «$label»") {
+    fun click(label: String) = perform(label, long = false)
+
+    fun longClick(label: String) = perform(label, long = true)
+
+    private fun perform(label: String, long: Boolean) {
+        val action = if (long) AccessibilityNodeInfo.ACTION_LONG_CLICK else AccessibilityNodeInfo.ACTION_CLICK
+        await(if (long) "Удержание «$label»" else "Нажатие «$label»") {
             matching(label) { node ->
-                generateSequence(node) { it.parent }.firstOrNull { it.isClickable && it.isEnabled }
-                    ?.performAction(AccessibilityNodeInfo.ACTION_CLICK) == true
+                generateSequence(node) { it.parent }
+                    .firstOrNull { it.isEnabled && it.actionList.any { item -> item.id == action } }
+                    ?.performAction(action) == true
+            } != null
+        }
+    }
+
+    fun requireDisabled(label: String) {
+        await("Недоступно «$label»") {
+            root()?.find { node ->
+                node.isVisibleToUser && !node.isEnabled &&
+                    (node.text?.contains(label, ignoreCase = true) == true ||
+                        node.contentDescription?.contains(label, ignoreCase = true) == true)
             } != null
         }
     }

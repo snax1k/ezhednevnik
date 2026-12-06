@@ -103,6 +103,7 @@ fun CalendarScreen(
     onToday: () -> Unit = {},
     onToggleDone: (TaskUi) -> Unit = {},
     onTaskClick: (TaskUi) -> Unit = {},
+    onTaskActions: (TaskUi, List<TaskUi>) -> Unit = { _, _ -> },
     onPostpone: (TaskUi, LocalDate) -> Unit = { _, _ -> },
     onDelete: (TaskUi) -> Unit = {},
     onVoiceClick: () -> Unit = {},
@@ -189,6 +190,7 @@ fun CalendarScreen(
                             onClose = { if (openTaskId == task.id) openTaskId = null },
                             onToggleDone = { onToggleDone(task) },
                             onClick = { onTaskClick(task) },
+                            onActions = { onTaskActions(task, if (isDoneExpanded) state.dayTasks else openTasks) },
                             onPostpone = { date -> onPostpone(task, date) },
                             onDelete = { onDelete(task) },
                             modifier = Modifier.animateItem()
@@ -220,6 +222,7 @@ fun CalendarScreen(
                                 onClose = { if (openTaskId == task.id) openTaskId = null },
                                 onToggleDone = { onToggleDone(task) },
                                 onClick = { onTaskClick(task) },
+                                onActions = { onTaskActions(task, state.dayTasks) },
                                 onPostpone = { date -> onPostpone(task, date) },
                                 onDelete = { onDelete(task) },
                                 modifier = Modifier.animateItem()

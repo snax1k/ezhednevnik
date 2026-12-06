@@ -2,6 +2,7 @@ package com.snax1k.chekki.reminders
 
 import android.annotation.SuppressLint
 import android.app.AlarmManager
+import android.app.KeyguardManager
 import android.app.Notification
 import android.app.NotificationManager
 import android.app.PendingIntent
@@ -15,6 +16,7 @@ import androidx.test.platform.app.InstrumentationRegistry
 import com.snax1k.chekki.ChekkiApplication
 import com.snax1k.chekki.R
 import com.snax1k.chekki.data.db.PriorityLevels
+import com.snax1k.chekki.ui.VisibleUi
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
@@ -43,9 +45,47 @@ class TaskAlarmDeliveryTest {
             await("Системный звук будильника запустился") { alarmSoundActive() }
             val stop = ringing.actions.single()
             assertEquals(context.getString(R.string.task_alarm_stop), stop.title.toString())
-            stop.actionIntent.send()
+            val public = ringing.publicVersion
+            assertEquals(context.getString(R.string.task_alarm_ringing), public.extras.getString(Notification.EXTRA_TITLE))
+            val publicStop = public.actions.single()
+            assertEquals(stop.title.toString(), publicStop.title.toString())
+            publicStop.actionIntent.send()
             awaitNotification(id, Notification.CATEGORY_REMINDER)
             await("Звук будильника остановился") { !alarmSoundActive() }
+        }
+    }
+
+    @Test
+    fun экранБлокировкиПозволяетОстановитьБудильникБезЕжедневника() = runBlocking {
+        assumeTrue("На тестовом эмуляторе разрешён полноэкранный будильник", TaskNotifications.canShowAlarmScreen(context))
+        val instrumentation = InstrumentationRegistry.getInstrumentation()
+        val automation = instrumentation.uiAutomation
+        val keyguard = context.getSystemService(KeyguardManager::class.java)
+        val wasLocked = keyguard.isKeyguardLocked
+        automation.executeShellCommand("input keyevent KEYCODE_HOME").use { }
+        automation.executeShellCommand("input keyevent KEYCODE_SLEEP").use { }
+        try {
+            await("Экран заблокирован перед сигналом") { keyguard.isKeyguardLocked }
+            withReminder(TaskReminderMode.Alarm) { id, wait ->
+                val alarm = awaitNotification(id, Notification.CATEGORY_ALARM, wait)
+                assertTrue(alarm.fullScreenIntent != null)
+                val ui = VisibleUi()
+                ui.requireText(R.string.task_alarm_ringing)
+                assertTrue(keyguard.isKeyguardLocked)
+                await("Звук будильника запустился") { alarmSoundActive() }
+                ui.click(R.string.task_alarm_stop)
+                awaitNotification(id, Notification.CATEGORY_REMINDER)
+                await("Будильник остановился и закрыл окно") {
+                    !alarmSoundActive() && automation.rootInActiveWindow?.packageName != context.packageName
+                }
+                assertTrue(keyguard.isKeyguardLocked)
+            }
+        } finally {
+            automation.executeShellCommand("input keyevent KEYCODE_WAKEUP").use { }
+            if (!wasLocked) {
+                automation.executeShellCommand("wm dismiss-keyguard").use { }
+                await("Состояние блокировки восстановилось") { !keyguard.isKeyguardLocked }
+            }
         }
     }
 

@@ -4,6 +4,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.snax1k.chekki.data.HabitRepository
 import com.snax1k.chekki.data.TaskRepository
+import com.snax1k.chekki.ui.tasks.toTaskUi
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.SharingStarted
@@ -16,9 +17,6 @@ import java.time.LocalDate
 
 /** Сколько просроченных задач называть в подписи карточки. */
 private const val OVERDUE_TITLES_SHOWN = 2
-
-/** Сколько ближайших задач показывать в карточке «Сегодня». */
-private const val TODAY_UPCOMING_SHOWN = 2
 
 /**
  * Главный экран из базы: привычки на сегодня, счётчики групп, первые просроченные задачи и карточка «Сегодня».
@@ -58,8 +56,7 @@ class MainViewModel(
                     todayTotal = todayTasks.size,
                     todayUpcoming = todayTasks
                         .filter { !it.task.isDone }
-                        .take(TODAY_UPCOMING_SHOWN)
-                        .map { TaskPreviewUi(title = it.task.title, time = it.task.time) },
+                        .map { it.toTaskUi() },
                     tomorrowCount = counts.tomorrow,
                     thisWeekCount = counts.thisWeek,
                     thisMonthCount = counts.thisMonth,

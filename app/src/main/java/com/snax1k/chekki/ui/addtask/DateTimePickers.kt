@@ -2,6 +2,9 @@ package com.snax1k.chekki.ui.addtask
 
 import android.content.res.Configuration
 import androidx.annotation.StringRes
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.DatePicker
 import androidx.compose.material3.DatePickerDefaults
@@ -28,6 +31,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.snax1k.chekki.R
 import com.snax1k.chekki.ui.components.formatDayMonthShort
+import com.snax1k.chekki.ui.components.formatTime
 import java.time.Instant
 import java.time.LocalDate
 import java.time.LocalTime
@@ -61,15 +65,16 @@ fun TaskDatePickerDialog(
             }
         }
         val state = rememberDatePickerState(
-            initialSelectedDateMillis = initialDate.toPickerMillis(),
+            initialSelectedDateMillis = (firstSelectableDate?.let(initialDate::coerceAtLeast) ?: initialDate).toPickerMillis(),
             selectableDates = selectableDates
         )
         DatePickerDialog(
             onDismissRequest = onDismiss,
             confirmButton = {
+                val selection = state.selectedDateMillis?.takeIf(selectableDates::isSelectableDate)
                 TextButton(
-                    onClick = { state.selectedDateMillis?.let { onNext(it.toPickerDate()) } },
-                    enabled = state.selectedDateMillis != null
+                    onClick = { selection?.let { onNext(it.toPickerDate()) } },
+                    enabled = selection != null
                 ) {
                     Text(stringResource(confirmLabel))
                 }
@@ -107,6 +112,7 @@ fun TaskTimePickerDialog(
     initialTime: LocalTime,
     onDismiss: () -> Unit,
     onAllDay: (() -> Unit)?,
+    presets: List<LocalTime> = emptyList(),
     onDone: (LocalTime) -> Unit
 ) {
     val state = rememberTimePickerState(
@@ -124,7 +130,7 @@ fun TaskTimePickerDialog(
             onDismissRequest = onDismiss,
             confirmButton = {
                 TextButton(onClick = { onDone(LocalTime.of(state.hour, state.minute)) }) {
-                    Text(stringResource(R.string.action_done))
+                    Text(stringResource(if (presets.isEmpty()) R.string.action_done else R.string.task_save))
                 }
             },
             title = { Text(stringResource(R.string.time_picker_title), style = MaterialTheme.typography.labelLarge) },
@@ -145,6 +151,18 @@ fun TaskTimePickerDialog(
                     timeSelectorUnselectedContainerColor = colorScheme.background
                 )
             )
+            if (presets.isNotEmpty()) {
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
+                    for (preset in presets) {
+                        TextButton(onClick = {
+                            state.hour = preset.hour
+                            state.minute = preset.minute
+                        }) {
+                            Text(formatTime(preset))
+                        }
+                    }
+                }
+            }
         }
     }
 }

@@ -636,7 +636,7 @@ class TaskRepositoryTest {
             val repository = TaskRepository(database, scheduler)
             val call = repository.observeTasksOn(today).first().single { it.task.title == "Позвонить маме" }
 
-            val moved = repository.moveTask(call.task.id, today.plusDays(1))!!
+            val moved = repository.moveTask(call.task.id, today.plusDays(1), today)!!
             assertEquals(today, moved.previousDate)
             val updated = repository.getTaskWithDetails(call.task.id)!!.task
             assertEquals(today.plusDays(1), updated.date)
@@ -647,7 +647,7 @@ class TaskRepositoryTest {
             assertEquals(listOf(updated), scheduler.updated)
 
             // «Отменить» возвращает прежнюю дату
-            repository.moveTask(moved.taskId, moved.previousDate)
+            repository.undoTaskMove(moved)
             assertEquals(today, repository.getTaskWithDetails(call.task.id)!!.task.date)
         }
     }
@@ -656,13 +656,83 @@ class TaskRepositoryTest {
     fun задачуБезДатыМожноОтложитьИВернутьБезДаты() {
         runBlocking {
             val shelf = repository.observeOpenTasksWithoutDate().first().single { it.task.title == "Разобрать антресоль" }
-            val moved = repository.moveTask(shelf.task.id, today.plusDays(1))!!
+            val moved = repository.moveTask(shelf.task.id, today.plusDays(1), today)!!
             assertEquals(null, moved.previousDate)
             assertTrue(repository.observeOpenTasksWithoutDate().first().none { it.task.id == shelf.task.id })
 
-            repository.moveTask(moved.taskId, moved.previousDate)
+            repository.undoTaskMove(moved)
             assertTrue(repository.observeOpenTasksWithoutDate().first().any { it.task.id == shelf.task.id })
         }
+    }
+
+    @Test
+    fun переносВПрошлоеЗапрещёнНоОтменаВосстанавливаетПрежнююДату() = runBlocking {
+        val overdue = repository.observeOpenTasksBetween(LocalDate.MIN..today.minusDays(1)).first().first().task
+        assertEquals(null, repository.moveTask(overdue.id, today.minusDays(1), today))
+        assertEquals(overdue.date, repository.getTaskWithDetails(overdue.id)!!.task.date)
+        val moved = repository.moveTask(overdue.id, today, today)!!
+        assertEquals(today, repository.getTaskWithDetails(overdue.id)!!.task.date)
+        repository.undoTaskMove(moved)
+        assertEquals(overdue.date, repository.getTaskWithDetails(overdue.id)!!.task.date)
+    }
+
+    @Test
+    fun изменениеВремениСохраняетДатуИОбновляетНапоминание() = runBlocking {
+        val scheduler = RecordingScheduler()
+        val repository = TaskRepository(database, scheduler)
+        val time = LocalTime.of(15, 0)
+        val id = repository.addTask("Проверка времени", "", today.minusDays(1), time, null, PriorityLevels.NONE,
+            reminderMinutesBefore = 15)
+        assertTrue(repository.changeTaskTime(id, null, today))
+        val updated = repository.getTaskWithDetails(id)!!.task
+        assertEquals(today.minusDays(1), updated.date)
+        assertEquals(null, updated.time)
+        assertEquals(0, updated.reminderMinutesBefore)
+        assertEquals(updated, scheduler.updated.last())
+
+        val undated = repository.addTask("Проверка без даты", "", null, null, null, PriorityLevels.NONE)
+        assertTrue(repository.changeTaskTime(undated, time, today))
+        assertEquals(today, repository.getTaskWithDetails(undated)!!.task.date)
+    }
+
+    @Test
+    fun ручнаяКопияНезависимаИСохраняетСодержимое() = runBlocking {
+        val run = repository.observeTasksOn(today).first().single { it.task.title == "Утренняя пробежка" }.task
+        val subtaskTitle = "Проверка копии"
+        val subtaskId = repository.addSubtask(run.id, subtaskTitle)
+        repository.setSubtaskDone(subtaskId, true)
+        repository.addAttachment(run.id, storedFile("test-copy.jpg"))
+        val copyId = repository.copyTask(run.id, today.plusDays(1))!!
+        val copy = repository.getTaskWithDetails(copyId)!!.task
+        assertEquals(run.title, copy.title)
+        assertEquals(run.repeat, copy.repeat)
+        assertEquals(run.note, copy.note)
+        assertEquals(run.reminderMinutesBefore, copy.reminderMinutesBefore)
+        assertEquals(today.plusDays(1), copy.date)
+        assertEquals(null, copy.repeatedFromId)
+        assertEquals(null, copy.completedAt)
+        assertFalse(copy.isDone)
+        val copiedSubtask = repository.getSubtasks(copyId).single { it.title == subtaskTitle }
+        assertFalse(copiedSubtask.isDone)
+        assertEquals("test-copy.jpg", repository.observeAttachments(copyId).first().single().fileName)
+    }
+
+    @Test
+    fun удалениеСерииИГруппыНеТрогаетОдноимённуюЗадачу() = runBlocking {
+        val run = repository.observeTasksOn(today).first().single { it.task.title == "Утренняя пробежка" }.task
+        val next = repository.observeTasksOn(today.plusDays(1)).first().single { it.task.title == run.title }.task
+        val independent = repository.copyTask(run.id, today)!!
+        val deleted = repository.deleteTasks(setOf(next.id), withRepeatSeries = true)
+        assertEquals(setOf(run.id, next.id), deleted.mapTo(mutableSetOf()) { it.task.id })
+        assertTrue(repository.getTaskWithDetails(independent) != null)
+        repository.restoreTasks(deleted)
+        assertEquals(run.id, repository.getTaskWithDetails(next.id)!!.task.repeatedFromId)
+        val bulk = repository.deleteTasks(setOf(next.id, independent))
+        assertEquals(2, bulk.size)
+        assertTrue(repository.getTaskWithDetails(run.id) != null)
+        repository.restoreTasks(bulk)
+        assertEquals(run.id, repository.getTaskWithDetails(next.id)!!.task.repeatedFromId)
+        assertTrue(repository.getTaskWithDetails(independent) != null)
     }
 
     private fun countTasks(): Int =

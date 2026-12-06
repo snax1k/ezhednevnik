@@ -50,6 +50,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.snax1k.chekki.R
+import com.snax1k.chekki.ui.tasks.TaskUi
 import com.snax1k.chekki.ui.components.BottomFade
 import com.snax1k.chekki.ui.components.CardIconBox
 import com.snax1k.chekki.ui.components.CardProgressBar
@@ -82,6 +83,7 @@ fun MainScreen(
     onAddHabitClick: () -> Unit = {},
     onQuickEntryClick: (QuickEntry) -> Unit = {},
     onGroupClick: (TaskGroup) -> Unit = {},
+    onTaskActions: (TaskUi, List<TaskUi>) -> Unit = { _, _ -> },
     onVoiceClick: () -> Unit = {},
     onAddClick: () -> Unit = {},
     /** Плашка над быстрыми входами — обновление приложения. */
@@ -110,6 +112,7 @@ fun MainScreen(
                 TaskGroups(
                     state,
                     onGroupClick,
+                    onTaskActions,
                     Modifier
                         .padding(top = 14.dp)
                         .alpha(groupsAlpha)
@@ -327,7 +330,12 @@ private fun QuickEntryButton(icon: ImageVector, label: String, onClick: () -> Un
 }
 
 @Composable
-private fun TaskGroups(state: MainUiState, onGroupClick: (TaskGroup) -> Unit, modifier: Modifier = Modifier) {
+private fun TaskGroups(
+    state: MainUiState,
+    onGroupClick: (TaskGroup) -> Unit,
+    onTaskActions: (TaskUi, List<TaskUi>) -> Unit,
+    modifier: Modifier = Modifier
+) {
     val colors = ChekkiTheme.colors
     Column(modifier, verticalArrangement = Arrangement.spacedBy(10.dp)) {
         GroupStrip(
@@ -346,7 +354,8 @@ private fun TaskGroups(state: MainUiState, onGroupClick: (TaskGroup) -> Unit, mo
             done = state.todayDone,
             total = state.todayTotal,
             upcoming = state.todayUpcoming,
-            onClick = { onGroupClick(TaskGroup.Today) }
+            onClick = { onGroupClick(TaskGroup.Today) },
+            onTaskActions = { onTaskActions(it, state.todayUpcoming) }
         )
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             // В макете у «Выполненного» счётчика нет
@@ -498,7 +507,9 @@ private fun overdueSummary(count: Int, titles: List<String>): String? {
 }
 
 @Composable
-private fun TodayCard(done: Int, total: Int, upcoming: List<TaskPreviewUi>, onClick: () -> Unit) {
+private fun TodayCard(
+    done: Int, total: Int, upcoming: List<TaskUi>, onClick: () -> Unit, onTaskActions: (TaskUi) -> Unit
+) {
     val colors = ChekkiTheme.colors.today
     HighlightCard(colors, onClick = onClick) {
         HighlightCardHeader(ChekkiIcons.Today, stringResource(R.string.group_today), colors) {
@@ -511,15 +522,23 @@ private fun TodayCard(done: Int, total: Int, upcoming: List<TaskPreviewUi>, onCl
             color = colors.content,
             modifier = Modifier.padding(top = 12.dp, bottom = 8.dp)
         )
-        upcoming.take(2).forEach { task -> TaskPreviewRow(task, colors) }
+        upcoming.take(2).forEach { task ->
+            TaskPreviewRow(task, colors, onClick, onLongClick = { onTaskActions(task) })
+        }
     }
 }
 
 /** Строка задачи в карточке «Сегодня». Отметка пока только для вида: нажатие открывает всю группу. */
 @Composable
-private fun TaskPreviewRow(task: TaskPreviewUi, colors: HighlightCardColors) {
+private fun TaskPreviewRow(task: TaskUi, colors: HighlightCardColors, onClick: () -> Unit, onLongClick: () -> Unit) {
     Row(
-        Modifier.height(36.dp),
+        Modifier
+            .height(36.dp)
+            .combinedClickable(
+                onClick = onClick,
+                onLongClick = onLongClick,
+                onLongClickLabel = stringResource(R.string.task_actions_title)
+            ),
         horizontalArrangement = Arrangement.spacedBy(12.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {

@@ -97,6 +97,7 @@ fun SearchScreen(
     onBack: () -> Unit = {},
     onToggleDone: (TaskUi) -> Unit = {},
     onTaskClick: (TaskUi) -> Unit = {},
+    onTaskActions: (TaskUi, List<TaskUi>) -> Unit = { _, _ -> },
     onPostpone: (TaskUi, LocalDate) -> Unit = { _, _ -> },
     onDelete: (TaskUi) -> Unit = {},
     onShowMore: () -> Unit = {},
@@ -171,6 +172,7 @@ fun SearchScreen(
                                 onClose = { if (openTaskId == task.id) openTaskId = null },
                                 onToggleDone = { onToggleDone(task) },
                                 onClick = { onTaskClick(task) },
+                                onActions = { onTaskActions(task, state.sections.flatMap { it.tasks }) },
                                 onPostpone = { date -> onPostpone(task, date) },
                                 onDelete = { onDelete(task) },
                                 modifier = Modifier.animateItem()

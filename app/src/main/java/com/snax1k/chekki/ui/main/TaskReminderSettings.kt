@@ -41,9 +41,11 @@ internal fun TaskReminderSettings(access: ReminderAccess, onDismiss: () -> Unit)
     val mode by access.taskMode.collectAsStateWithLifecycle()
     var exact by remember { mutableStateOf(access.canScheduleExactAlarms()) }
     var canNotify by remember { mutableStateOf(TaskNotifications.canShowAlarm(context)) }
+    var canShowAlarmScreen by remember { mutableStateOf(TaskNotifications.canShowAlarmScreen(context)) }
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
         exact = access.canScheduleExactAlarms()
         canNotify = TaskNotifications.canShowAlarm(context)
+        canShowAlarmScreen = TaskNotifications.canShowAlarmScreen(context)
     }
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -82,6 +84,11 @@ internal fun TaskReminderSettings(access: ReminderAccess, onDismiss: () -> Unit)
                     if (!canNotify) {
                         TextButton(onClick = { context.startActivity(notificationSettingsIntent(context)) }) {
                             Text(stringResource(R.string.task_reminders_enable_notifications))
+                        }
+                    }
+                    if (!canShowAlarmScreen) {
+                        TextButton(onClick = { TaskNotifications.alarmScreenSettings(context)?.let(context::startActivity) }) {
+                            Text(stringResource(R.string.task_alarm_enable_screen))
                         }
                     }
                 }

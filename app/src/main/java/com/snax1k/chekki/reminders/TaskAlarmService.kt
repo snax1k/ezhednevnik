@@ -18,6 +18,8 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
@@ -66,9 +68,12 @@ class TaskAlarmService : Service() {
         }
         val alarm = Alarm(key, taskId, triggerAt, title, text)
         finishActive(keepNotification = true)
+        val stop = stopIntent(alarm, ACTION_STOP)
+        val screen = TaskAlarmActivity.openIntent(this, key, stop)
         val notification = TaskNotifications.ringing(
-            this, title, text, stopIntent(alarm, ACTION_STOP), stopIntent(alarm, ACTION_DISMISS)
+            this, title, text, stop, stopIntent(alarm, ACTION_DISMISS), screen
         )
+        ringingKey.value = key
         try {
             val id = TaskNotifications.notificationId(taskId)
             when {
@@ -79,9 +84,11 @@ class TaskAlarmService : Service() {
                 else -> startForeground(id, notification)
             }
         } catch (_: IllegalStateException) {
+            ringingKey.value = null
             TaskNotifications.showReminder(this, taskId, title, text)
             return
         } catch (_: SecurityException) {
+            ringingKey.value = null
             TaskNotifications.showReminder(this, taskId, title, text)
             return
         }
@@ -105,6 +112,7 @@ class TaskAlarmService : Service() {
     private fun finishActive(keepNotification: Boolean) {
         val alarm = active ?: return
         active = null
+        ringingKey.value = null
         timeout?.cancel()
         observeChanges?.cancel()
         signal.stop()
@@ -129,6 +137,9 @@ class TaskAlarmService : Service() {
     private data class Alarm(val key: Uri, val taskId: Long, val triggerAt: Long, val title: String, val text: String)
 
     companion object {
+        private val ringingKey = MutableStateFlow<Uri?>(null)
+        internal val activeKey = ringingKey.asStateFlow()
+
         private const val ACTION_RING = "com.snax1k.chekki.ring_task_alarm"
         private const val ACTION_STOP = "com.snax1k.chekki.stop_task_alarm"
         private const val ACTION_DISMISS = "com.snax1k.chekki.dismiss_task_alarm"

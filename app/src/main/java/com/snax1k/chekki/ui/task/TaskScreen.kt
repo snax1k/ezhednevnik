@@ -342,6 +342,7 @@ private fun TaskContent(
         when (pickerStep) {
             PickerStep.Date -> TaskDatePickerDialog(
                 initialDate = date ?: today,
+                firstSelectableDate = today,
                 onDismiss = { pickerStep = null },
                 onNext = { picked ->
                     onDatePick(picked)
@@ -363,6 +364,7 @@ private fun TaskContent(
             // «Отложить» → «Выбрать дату…»: только день, время остаётся прежним
             PickerStep.PostponeDate -> TaskDatePickerDialog(
                 initialDate = today.plusDays(1),
+                firstSelectableDate = today,
                 onDismiss = { pickerStep = null },
                 onNext = { picked ->
                     pickerStep = null

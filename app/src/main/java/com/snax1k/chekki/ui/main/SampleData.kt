@@ -75,10 +75,7 @@ fun sampleMainUiState(
     overdueTitles = listOf("Оплатить интернет", "Записаться к врачу"),
     todayDone = todayTasks.count { it.done },
     todayTotal = todayTasks.size,
-    todayUpcoming = todayTasks
-        .filter { !it.done }
-        .take(2)
-        .map { TaskPreviewUi(title = it.title, time = it.time) },
+    todayUpcoming = todayTasks.filter { !it.done },
     tomorrowCount = 5,
     thisWeekCount = 11,
     thisMonthCount = 13,

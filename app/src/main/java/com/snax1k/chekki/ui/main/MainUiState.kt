@@ -2,7 +2,7 @@ package com.snax1k.chekki.ui.main
 
 import com.snax1k.chekki.data.db.HabitIcon
 import java.time.LocalDate
-import java.time.LocalTime
+import com.snax1k.chekki.ui.tasks.TaskUi
 
 /** Группы задач на главном экране. */
 enum class TaskGroup { NoDate, Overdue, Today, Done, Tomorrow, ThisWeek, ThisMonth, Later }
@@ -23,12 +23,6 @@ data class TrackerUi(
     val isComplete: Boolean get() = total in 1..done
 }
 
-/** Задача в карточке «Сегодня». */
-data class TaskPreviewUi(
-    val title: String,
-    val time: LocalTime?
-)
-
 /** Всё, что показывает главный экран. */
 data class MainUiState(
     val date: LocalDate,
@@ -40,7 +34,7 @@ data class MainUiState(
     val todayDone: Int,
     val todayTotal: Int,
     /** Ближайшие задачи на сегодня, карточка показывает первые две. */
-    val todayUpcoming: List<TaskPreviewUi>,
+    val todayUpcoming: List<TaskUi>,
     val tomorrowCount: Int,
     val thisWeekCount: Int,
     val thisMonthCount: Int,

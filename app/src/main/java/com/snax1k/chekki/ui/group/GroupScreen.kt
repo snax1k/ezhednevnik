@@ -83,6 +83,7 @@ fun GroupScreen(
     onBack: () -> Unit = {},
     onToggleDone: (TaskUi) -> Unit = {},
     onTaskClick: (TaskUi) -> Unit = {},
+    onTaskActions: (TaskUi, List<TaskUi>) -> Unit = { _, _ -> },
     onPostpone: (TaskUi, LocalDate) -> Unit = { _, _ -> },
     onDelete: (TaskUi) -> Unit = {},
     onShowMore: () -> Unit = {},
@@ -100,6 +101,7 @@ fun GroupScreen(
         onBack = onBack,
         onToggleDone = onToggleDone,
         onTaskClick = onTaskClick,
+        onTaskActions = onTaskActions,
         onPostpone = onPostpone,
         onDelete = onDelete,
         onShowMore = onShowMore,
@@ -126,6 +128,7 @@ fun TaskListScreen(
     onBack: () -> Unit = {},
     onToggleDone: (TaskUi) -> Unit = {},
     onTaskClick: (TaskUi) -> Unit = {},
+    onTaskActions: (TaskUi, List<TaskUi>) -> Unit = { _, _ -> },
     onPostpone: (TaskUi, LocalDate) -> Unit = { _, _ -> },
     onDelete: (TaskUi) -> Unit = {},
     onShowMore: () -> Unit = {},
@@ -206,6 +209,10 @@ fun TaskListScreen(
                                 onClose = { if (openTaskId == task.id) openTaskId = null },
                                 onToggleDone = { onToggleDone(task) },
                                 onClick = { onTaskClick(task) },
+                                onActions = {
+                                    val tasks = sections.filter { !it.isDone || isDoneExpanded }.flatMap { it.tasks }
+                                    onTaskActions(task, tasks)
+                                },
                                 onPostpone = { date -> onPostpone(task, date) },
                                 onDelete = { onDelete(task) },
                                 // Удалённая или отложенная задача уходит из списка плавно, остальные сдвигаются

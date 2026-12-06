@@ -157,6 +157,8 @@ object ChekkiIcons {
 
     // Карточка задачи
     val Delete: ImageVector by lazy { outlineIcon("Delete", "M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3") }
+    val Copy: ImageVector by lazy { outlineIcon("Copy", "M8 8h12v12H8zM16 4H4v12") }
+    val Share: ImageVector by lazy { outlineIcon("Share", "M9 11l6-3M9 13l6 3M9 12a2.5 2.5 0 1 0-5 0a2.5 2.5 0 0 0 5 0zM20 6.5a2.5 2.5 0 1 0-5 0a2.5 2.5 0 0 0 5 0zM20 17.5a2.5 2.5 0 1 0-5 0a2.5 2.5 0 0 0 5 0z") }
     val Postpone: ImageVector by lazy { outlineIcon("Postpone", "M12 3a9 9 0 1 0 9 9M12 7.5V12l3 2M16 3h5v5") }
     val DragHandle: ImageVector by lazy { outlineIcon("DragHandle", "M5 9h14M5 15h14") }
     val Pause: ImageVector by lazy { outlineIcon("Pause", "M9 6v12M15 6v12") }

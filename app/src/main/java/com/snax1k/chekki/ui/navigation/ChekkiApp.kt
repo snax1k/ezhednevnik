@@ -1,5 +1,6 @@
 package com.snax1k.chekki.ui.navigation
 
+import android.content.Intent
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
@@ -22,6 +23,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalResources
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -81,11 +84,15 @@ import com.snax1k.chekki.ui.main.TaskGroup
 import com.snax1k.chekki.ui.task.TaskScreen
 import com.snax1k.chekki.ui.task.TaskViewModel
 import com.snax1k.chekki.ui.tasks.postponedMessage
+import com.snax1k.chekki.ui.tasks.TaskActionsDialog
+import com.snax1k.chekki.ui.tasks.TaskUi
 import com.snax1k.chekki.ui.theme.AppTheme
 import com.snax1k.chekki.ui.theme.ThemePicker
 import kotlinx.coroutines.launch
 import kotlinx.serialization.Serializable
 import java.time.LocalDate
+
+private data class TaskActionsRequest(val task: TaskUi, val tasks: List<TaskUi>)
 
 // Экраны приложения. @Serializable нужен, чтобы стек экранов сохранялся при повороте и после
 // выгрузки приложения из памяти.
@@ -221,8 +228,14 @@ fun ChekkiApp(theme: AppTheme, onThemeChange: (AppTheme) -> Unit) {
         val newDate = moved.newDate ?: LocalDate.now()
         val earlier = moved.previousDate != null && moved.newDate != null && moved.newDate < moved.previousDate
         showUndo(postponedMessage(context, newDate, LocalDate.now(), earlier)) {
-            container.taskRepository.moveTask(moved.taskId, moved.previousDate)
+            container.taskRepository.undoTaskMove(moved)
         }
+    }
+    val keyboard = LocalSoftwareKeyboardController.current
+    var taskActions by remember { mutableStateOf<TaskActionsRequest?>(null) }
+    val openTaskActions: (TaskUi, List<TaskUi>) -> Unit = { task, tasks ->
+        keyboard?.hide()
+        taskActions = TaskActionsRequest(task, tasks.distinctBy { it.id })
     }
 
     Box(Modifier.fillMaxSize()) {
@@ -248,6 +261,7 @@ fun ChekkiApp(theme: AppTheme, onThemeChange: (AppTheme) -> Unit) {
                     val updateState by container.updateManager.state.collectAsStateWithLifecycle()
                     MainScreen(
                         state = state,
+                        onTaskActions = openTaskActions,
                         onTrackerClick = { tracker -> viewModel.checkHabit(tracker.habitId) },
                         onTrackerLongClick = { tracker -> openHabitCard(tracker.habitId) },
                         onAddHabitClick = { openHabitSheet(null) },
@@ -287,6 +301,7 @@ fun ChekkiApp(theme: AppTheme, onThemeChange: (AppTheme) -> Unit) {
                         onTaskClick = { task -> backStack.add(TaskRoute(task.id)) },
                         onPostpone = { task, date -> viewModel.postpone(task.id, date, showUndoPostpone) },
                         onDelete = { task -> viewModel.delete(task.id, showUndoDelete) },
+                        onTaskActions = openTaskActions,
                         onShowMore = viewModel::showMore,
                         onAddClick = { isAddTaskOpen = true }
                     )
@@ -356,6 +371,7 @@ fun ChekkiApp(theme: AppTheme, onThemeChange: (AppTheme) -> Unit) {
                         },
                         onPostpone = { task, date -> viewModel.postpone(task.id, date, showUndoPostpone) },
                         onDelete = { task -> viewModel.delete(task.id, showUndoDelete) },
+                        onTaskActions = openTaskActions,
                         onShowMore = viewModel::showMore
                     )
                 }
@@ -372,6 +388,7 @@ fun ChekkiApp(theme: AppTheme, onThemeChange: (AppTheme) -> Unit) {
                         onTaskClick = { task -> backStack.add(TaskRoute(task.id)) },
                         onPostpone = { task, date -> viewModel.postpone(task.id, date, showUndoPostpone) },
                         onDelete = { task -> viewModel.delete(task.id, showUndoDelete) },
+                        onTaskActions = openTaskActions,
                         onAddClick = {
                             // Новая задача сразу на выбранный день
                             addTaskViewModel.onDatePick(state.selectedDate)
@@ -408,6 +425,7 @@ fun ChekkiApp(theme: AppTheme, onThemeChange: (AppTheme) -> Unit) {
                         onTaskClick = { task -> backStack.add(TaskRoute(task.id)) },
                         onPostpone = { task, date -> viewModel.postpone(task.id, date, showUndoPostpone) },
                         onDelete = { task -> viewModel.delete(task.id, showUndoDelete) },
+                        onTaskActions = openTaskActions,
                         onEditCategory = { route.categoryId?.let(openCategorySheet) },
                         onAddClick = {
                             // Новая задача с этого экрана сразу в этой категории
@@ -469,6 +487,58 @@ fun ChekkiApp(theme: AppTheme, onThemeChange: (AppTheme) -> Unit) {
         )
     }
 
+    taskActions?.let { request ->
+        val repository = container.taskRepository
+        val today by container.currentDate.collectAsStateWithLifecycle(initialValue = LocalDate.now())
+        val copiedMessage = stringResource(R.string.task_actions_copied)
+        val resources = LocalResources.current
+        val id = request.task.id
+        TaskActionsDialog(
+            task = request.task,
+            tasks = request.tasks,
+            today = today,
+            onDismiss = { taskActions = null },
+            onMove = { date ->
+                taskActions = null
+                scope.launch { repository.moveTask(id, date)?.let(showUndoPostpone) }
+            },
+            onTime = { time ->
+                taskActions = null
+                scope.launch { repository.changeTaskTime(id, time) }
+            },
+            onCopy = {
+                scope.launch {
+                    val copyId = repository.copyTask(id) ?: return@launch
+                    showUndo(copiedMessage) { repository.deleteTask(copyId) }
+                }
+            },
+            onShare = {
+                scope.launch {
+                    val task = repository.getTaskWithDetails(id)?.task ?: return@launch
+                    val subtasks = repository.getSubtasks(id)
+                    val text = buildString {
+                        append(task.title)
+                        if (task.note.isNotBlank()) appendLine().append(task.note)
+                        for (subtask in subtasks) appendLine().append("• ").append(subtask.title)
+                    }
+                    val send = Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, text)
+                    context.startActivity(Intent.createChooser(send, null))
+                }
+            },
+            onDelete = { ids, withRepeatSeries ->
+                taskActions = null
+                scope.launch {
+                    val deleted = repository.deleteTasks(ids, withRepeatSeries)
+                    if (deleted.size == 1) showUndoDelete(deleted.single())
+                    if (deleted.size > 1) {
+                        showUndo(resources.getString(R.string.task_actions_deleted_multiple, deleted.size)) {
+                            repository.restoreTasks(deleted)
+                        }
+                    }
+                }
+            }
+        )
+    }
     if (isAddTaskOpen) {
         AddTaskSheet(viewModel = addTaskViewModel, onDismiss = { isAddTaskOpen = false })
     }

@@ -116,6 +116,8 @@
     <string name="task_reminders_enable_exact">Разрешить точные будильники</string>
     <string name="task_reminders_enable_notifications">Открыть настройки уведомлений</string>
     <string name="task_alarm_stop">Остановить будильник</string>
+    <string name="task_alarm_ringing">Будильник задачи</string>
+    <string name="task_alarm_enable_screen">Разрешить показ поверх экрана блокировки</string>
     <string name="notification_channel_habits">Напоминания о привычках</string>
     <string name="notification_channel_habits_description">Напоминания в выбранное для привычки время</string>
     <!-- Уведомление привычки: «2 из 6 сегодня» -->
@@ -268,6 +270,21 @@
     <!-- Карточка задачи -->
     <string name="task_open">Открыть задачу</string>
     <string name="task_delete">Удалить задачу</string>
+    <string name="task_actions_title">Действия с задачей</string>
+    <string name="task_actions_move">Перенести задачу</string>
+    <string name="task_actions_move_confirm">Перенести</string>
+    <string name="task_actions_time">Изменить время выполнения</string>
+    <string name="task_actions_copy">Копировать задачу</string>
+    <string name="task_actions_copied">Копия задачи создана</string>
+    <string name="task_actions_share">Поделиться задачей</string>
+    <string name="task_actions_delete_confirm">Удалить задачу?</string>
+    <string name="task_actions_delete_series">В том числе и за другие дни</string>
+    <string name="task_actions_bulk">Удалить несколько</string>
+    <string name="task_actions_bulk_confirm">Удалить выбранные задачи?</string>
+    <string name="task_actions_selected">Выбрано %1$d из %2$d</string>
+    <string name="task_actions_select_all">Выделить все</string>
+    <string name="task_actions_clear_selection">Снять выделение</string>
+    <string name="task_actions_deleted_multiple">Удалено задач: %1$d</string>
     <string name="task_deleted">Задача удалена</string>
     <string name="action_undo">Отменить</string>
     <!-- Свайпы по строке задачи и те же действия для TalkBack -->
@@ -293,7 +310,6 @@
     <string name="task_postponed">Задача отложена на %1$s</string>
     <string name="task_moved">Задача перенесена на %1$s</string>
     <!-- Удержание строки задачи: окно смены даты -->
-    <string name="task_change_date">Изменить дату</string>
     <string name="postponed_today">сегодня</string>
     <string name="postponed_tomorrow">завтра</string>
     <!-- Подзадачи в карточке: «1 из 3» для TalkBack -->

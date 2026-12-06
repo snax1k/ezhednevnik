@@ -8,6 +8,7 @@
     <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SYSTEM_EXEMPTED" />
+    <uses-permission android:name="android.permission.USE_FULL_SCREEN_INTENT" />
     <uses-permission android:name="android.permission.VIBRATE" />
     <uses-permission android:name="android.permission.WAKE_LOCK" />
     <!-- После перезагрузки будильники нужно поставить заново -->
@@ -120,6 +121,12 @@
             android:name=".reminders.TaskAlarmService"
             android:exported="false"
             android:foregroundServiceType="systemExempted" />
+
+        <activity
+            android:name=".reminders.TaskAlarmActivity"
+            android:excludeFromRecents="true"
+            android:exported="false"
+            android:taskAffinity="${applicationId}.alarm" />
 
         <!-- Будильник привычки и кнопка «Отметить» в её уведомлении -->
         <receiver

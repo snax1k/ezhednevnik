@@ -382,6 +382,9 @@ interface TaskDao {
     @Query("UPDATE tasks SET date = :date WHERE id = :id")
     suspend fun setDate(id: Long, date: LocalDate?)
 
+    @Query("UPDATE tasks SET date = :date, time = :time, reminder_minutes_before = :reminder WHERE id = :id")
+    suspend fun setDateAndTime(id: Long, date: LocalDate, time: LocalTime?, reminder: Int?)
+
     /** Удаляет задачу; подзадачи удаляются вместе с ней, у копий повтора связь обнуляется. */
     @Query("DELETE FROM tasks WHERE id = :id")
     suspend fun deleteTask(id: Long)

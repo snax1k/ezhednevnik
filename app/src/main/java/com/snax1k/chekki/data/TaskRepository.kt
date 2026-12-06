@@ -236,9 +236,21 @@ class TaskRepository(
      * Переносит задачу на [date] («Отложить»): время, повтор и напоминание остаются, будильник
      * переставляется на новую дату. Возвращает прежнюю дату для отмены; null — задачи нет.
      */
-    suspend fun moveTask(id: Long, date: LocalDate?): MovedTask? {
+    suspend fun moveTask(id: Long, date: LocalDate?, today: LocalDate = LocalDate.now()): MovedTask? {
+        if (date != null && date < today) return null
+        return changeTaskDate(id, date)
+    }
+
+    suspend fun undoTaskMove(moved: MovedTask) {
+        changeTaskDate(moved.taskId, moved.previousDate, originalMove = moved)
+    }
+
+    private suspend fun changeTaskDate(id: Long, date: LocalDate?, originalMove: MovedTask? = null): MovedTask? {
         val moved = database.withTransaction {
             val task = taskDao.getTask(id) ?: return@withTransaction null
+            if (task.date == date || (originalMove != null && task.date != originalMove.newDate)) {
+                return@withTransaction null
+            }
             taskDao.setDate(id, date)
             task.copy(date = date) to MovedTask(id, previousDate = task.date, newDate = date)
         } ?: return null
@@ -246,35 +258,90 @@ class TaskRepository(
         return moved.second
     }
 
+    /** Меняет время, сохраняя день и правило напоминания. Для задачи без даты ставит сегодняшний день. */
+    suspend fun changeTaskTime(id: Long, time: LocalTime?, today: LocalDate = LocalDate.now()): Boolean {
+        val updated = database.withTransaction {
+            val task = taskDao.getTask(id) ?: return@withTransaction null
+            if (task.time == time) return@withTransaction null
+            val date = task.date ?: today
+            val reminder = task.reminderMinutesBefore
+            val adjusted = reminderOffsetForTime(time, reminder)
+            taskDao.setDateAndTime(id, date, time, adjusted)
+            task.copy(date = date, time = time, reminderMinutesBefore = adjusted)
+        } ?: return false
+        reminders.update(updated)
+        return true
+    }
+
+    /** Делает активную независимую копию, включая подзадачи и вложения. */
+    suspend fun copyTask(id: Long, today: LocalDate = LocalDate.now(), now: Instant = Instant.now()): Long? {
+        val copy = database.withTransaction {
+            val source = taskDao.getTask(id) ?: return@withTransaction null
+            insertTaskCopy(
+                source,
+                source.copy(
+                    id = 0, date = source.date?.coerceAtLeast(today), isDone = false,
+                    completedAt = null, createdAt = now, repeatedFromId = null
+                )
+            )
+        } ?: return null
+        reminders.update(copy)
+        return copy.id
+    }
+
     /**
      * Удаляет задачу вместе с подзадачами и будильником. Возвращает всё, что нужно для [restoreTask];
      * null — задачи уже не было.
      */
-    suspend fun deleteTask(id: Long): DeletedTask? {
+    suspend fun deleteTask(id: Long): DeletedTask? = deleteTasks(setOf(id)).singleOrNull()
+
+    suspend fun deleteTasks(ids: Set<Long>, withRepeatSeries: Boolean = false): List<DeletedTask> {
         val deleted = database.withTransaction {
-            val task = taskDao.getTask(id) ?: return@withTransaction null
-            val deleted = DeletedTask(
-                task = task,
-                subtasks = taskDao.getSubtasks(id),
-                attachments = attachmentDao.getForTask(id),
-                repeatCopyIds = taskDao.getRepeatCopyIds(id)
-            )
-            taskDao.deleteTask(id)
-            deleted
-        } ?: return null
-        reminders.cancel(id)
+            val taskIds = if (withRepeatSeries) repeatSeriesIds(ids) else ids
+            val snapshots = taskIds.mapNotNull { id ->
+                val task = taskDao.getTask(id) ?: return@mapNotNull null
+                DeletedTask(task, taskDao.getSubtasks(id), attachmentDao.getForTask(id), taskDao.getRepeatCopyIds(id))
+            }
+            snapshots.forEach { taskDao.deleteTask(it.task.id) }
+            snapshots
+        }
+        deleted.forEach { reminders.cancel(it.task.id) }
         return deleted
     }
 
-    /** Возвращает удалённую задачу как была: с тем же id, подзадачами, связью с копиями повтора и будильником. */
-    suspend fun restoreTask(deleted: DeletedTask) {
-        database.withTransaction {
-            taskDao.insertTask(deleted.task)
-            if (deleted.subtasks.isNotEmpty()) taskDao.insertSubtasks(deleted.subtasks)
-            if (deleted.attachments.isNotEmpty()) attachmentDao.insertAll(deleted.attachments)
-            if (deleted.repeatCopyIds.isNotEmpty()) taskDao.setRepeatedFrom(deleted.repeatCopyIds, deleted.task.id)
+    private suspend fun repeatSeriesIds(ids: Set<Long>): Set<Long> {
+        val pending = ArrayDeque(ids)
+        val visited = mutableSetOf<Long>()
+        while (pending.isNotEmpty()) {
+            val id = pending.removeFirst()
+            if (!visited.add(id)) continue
+            taskDao.getTask(id)?.repeatedFromId?.let(pending::addLast)
+            pending.addAll(taskDao.getRepeatCopyIds(id))
         }
-        reminders.update(deleted.task)
+        return visited
+    }
+
+    /** Возвращает удалённую задачу как была: с тем же id, подзадачами, связью с копиями повтора и будильником. */
+    suspend fun restoreTask(deleted: DeletedTask) = restoreTasks(listOf(deleted))
+
+    suspend fun restoreTasks(deleted: List<DeletedTask>) {
+        database.withTransaction {
+            deleted.forEach { snapshot ->
+                taskDao.insertTask(snapshot.task.copy(repeatedFromId = null))
+                if (snapshot.subtasks.isNotEmpty()) taskDao.insertSubtasks(snapshot.subtasks)
+                if (snapshot.attachments.isNotEmpty()) attachmentDao.insertAll(snapshot.attachments)
+            }
+            deleted.forEach { snapshot ->
+                val parent = snapshot.task.repeatedFromId
+                if (parent != null && taskDao.getTask(parent) != null) {
+                    taskDao.setRepeatedFrom(listOf(snapshot.task.id), parent)
+                }
+                if (snapshot.repeatCopyIds.isNotEmpty()) {
+                    taskDao.setRepeatedFrom(snapshot.repeatCopyIds, snapshot.task.id)
+                }
+            }
+        }
+        deleted.forEach { reminders.update(it.task) }
     }
 
     // Вложения (схема 7)
@@ -456,20 +523,23 @@ class TaskRepository(
                 createdAt = now,
                 repeatedFromId = task.id
             )
-            val copyId = taskDao.insertTask(copy)
-            remindersToUpdate += copy.copy(id = copyId)
-            val subtasks = taskDao.getSubtasks(taskId)
-            if (subtasks.isNotEmpty()) {
-                taskDao.insertSubtasks(subtasks.map { it.copy(id = 0, taskId = copyId, isDone = false) })
-            }
-            // Вложения переходят к копии: свои строки на те же файлы
-            val attachments = attachmentDao.getForTask(taskId)
-            if (attachments.isNotEmpty()) {
-                attachmentDao.insertAll(attachments.map { it.copy(id = 0, taskId = copyId) })
-            }
+            remindersToUpdate += insertTaskCopy(task, copy)
         }
         remindersToCancel.forEach(reminders::cancel)
         remindersToUpdate.forEach(reminders::update)
+    }
+
+    private suspend fun insertTaskCopy(source: TaskEntity, copy: TaskEntity): TaskEntity {
+        val copyId = taskDao.insertTask(copy)
+        val subtasks = taskDao.getSubtasks(source.id)
+        if (subtasks.isNotEmpty()) {
+            taskDao.insertSubtasks(subtasks.map { it.copy(id = 0, taskId = copyId, isDone = false) })
+        }
+        val attachments = attachmentDao.getForTask(source.id)
+        if (attachments.isNotEmpty()) {
+            attachmentDao.insertAll(attachments.map { it.copy(id = 0, taskId = copyId) })
+        }
+        return copy.copy(id = copyId)
     }
 
     /**

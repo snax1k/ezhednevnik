@@ -3,11 +3,14 @@ package com.snax1k.chekki.reminders
 import android.Manifest
 import android.annotation.SuppressLint
 import android.app.Notification
+import android.app.NotificationManager
 import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.os.Build
+import android.provider.Settings
+import androidx.core.net.toUri
 import androidx.core.app.NotificationChannelCompat
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
@@ -70,15 +73,39 @@ object TaskNotifications {
     }
 
     internal fun ringing(
-        context: Context, title: String, text: String, stop: PendingIntent, dismiss: PendingIntent
-    ): Notification =
-        builder(context, CHANNEL_ALARM, title, text)
+        context: Context, title: String, text: String, stop: PendingIntent, dismiss: PendingIntent,
+        screen: PendingIntent
+    ): Notification {
+        val stopLabel = context.getString(R.string.task_alarm_stop)
+        val public = builder(context, CHANNEL_ALARM, context.getString(R.string.task_alarm_ringing), "")
+            .setCategory(NotificationCompat.CATEGORY_ALARM)
+            .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
+            .setOngoing(true)
+            .setContentIntent(screen)
+            .addAction(R.drawable.ic_notification, stopLabel, stop)
+            .build()
+        return builder(context, CHANNEL_ALARM, title, text)
             .setCategory(NotificationCompat.CATEGORY_ALARM)
             .setForegroundServiceBehavior(NotificationCompat.FOREGROUND_SERVICE_IMMEDIATE)
+            .setVisibility(NotificationCompat.VISIBILITY_PRIVATE)
+            .setPublicVersion(public)
             .setOngoing(true)
+            .setContentIntent(screen)
+            .setFullScreenIntent(screen.takeIf { canShowAlarmScreen(context) }, true)
             .setDeleteIntent(dismiss)
-            .addAction(R.drawable.ic_notification, context.getString(R.string.task_alarm_stop), stop)
+            .addAction(R.drawable.ic_notification, stopLabel, stop)
             .build()
+    }
+
+    internal fun canShowAlarmScreen(context: Context): Boolean =
+        Build.VERSION.SDK_INT < 34 || context.getSystemService(NotificationManager::class.java).canUseFullScreenIntent()
+
+    internal fun alarmScreenSettings(context: Context): Intent? =
+        if (Build.VERSION.SDK_INT >= 34) {
+            Intent(Settings.ACTION_MANAGE_APP_USE_FULL_SCREEN_INTENT, "package:${context.packageName}".toUri())
+        } else {
+            null
+        }
 
     private fun builder(context: Context, channel: String, title: String, text: String) =
         NotificationCompat.Builder(context, channel)

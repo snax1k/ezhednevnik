@@ -7,3 +7,8 @@ import java.time.LocalTime
  * «накануне» — в это же время днём раньше. Потом можно вынести в настройки.
  */
 val AllDayReminderTime: LocalTime = LocalTime.of(9, 0)
+
+val AllDayReminderOffsets = listOf(0, 24 * 60)
+
+fun reminderOffsetForTime(time: LocalTime?, minutes: Int?): Int? =
+    if (time == null && minutes != null && minutes !in AllDayReminderOffsets) 0 else minutes

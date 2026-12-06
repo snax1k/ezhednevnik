@@ -1,6 +1,8 @@
 package com.snax1k.chekki.ui.addtask
 
 import com.snax1k.chekki.data.AllDayReminderTime
+import com.snax1k.chekki.data.AllDayReminderOffsets
+import com.snax1k.chekki.data.reminderOffsetForTime
 import com.snax1k.chekki.data.db.RepeatRule
 import com.snax1k.chekki.data.db.PriorityLevels
 import java.time.LocalDate
@@ -65,7 +67,7 @@ data class TaskDraft(
      */
     fun withTime(time: LocalTime?): TaskDraft {
         val reminder = reminderMinutesBefore
-        val fitted = if (time == null && reminder != null && reminder !in ReminderOptions.allDay) 0 else reminder
+        val fitted = reminderOffsetForTime(time, reminder)
         return copy(time = time, reminderMinutesBefore = fitted)
     }
 
@@ -103,5 +105,5 @@ object ReminderOptions {
     val timed: List<Int> = listOf(0, 5, 15, 30, 60, 24 * 60)
 
     /** Для задачи на весь день: в день задачи и накануне, оба в [AllDayReminderTime]. */
-    val allDay: List<Int> = listOf(0, 24 * 60)
+    val allDay: List<Int> = AllDayReminderOffsets
 }

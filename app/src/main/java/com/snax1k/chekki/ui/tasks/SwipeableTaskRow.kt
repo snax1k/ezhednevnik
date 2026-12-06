@@ -83,6 +83,7 @@ fun SwipeableTaskRow(
     onClick: () -> Unit,
     onPostpone: (LocalDate) -> Unit,
     onDelete: () -> Unit,
+    onActions: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     val density = LocalDensity.current
@@ -92,7 +93,6 @@ fun SwipeableTaskRow(
     var rowWidth by remember { mutableIntStateOf(0) }
     var postponeMenuOpen by remember { mutableStateOf(false) }
     var datePickerOpen by remember { mutableStateOf(false) }
-    var dateEditOpen by remember { mutableStateOf(false) }
 
     val actionWidthPx = with(density) { ActionWidth.toPx() }
     // У выполненной задачи под строкой только «Удалить»
@@ -127,7 +127,7 @@ fun SwipeableTaskRow(
 
     val completeLabel = stringResource(if (task.done) R.string.action_uncomplete else R.string.swipe_complete)
     val deleteLabel = stringResource(R.string.task_delete)
-    val changeDateLabel = stringResource(R.string.task_change_date)
+    val actionsLabel = stringResource(R.string.task_actions_title)
     val postponeLabel = quickPostpone?.let {
         stringResource(R.string.action_postpone_to, stringResource(it.first.label).lowercase())
     }
@@ -190,12 +190,9 @@ fun SwipeableTaskRow(
             // Открытую строку нажатие закрывает, а не открывает карточку
             onClick = { if (offsetX != 0f) close() else onClick() },
             onLongClick = {
-                if (offsetX != 0f) {
-                    close()
-                } else {
-                    haptics.performHapticFeedback(HapticFeedbackType.LongPress)
-                    dateEditOpen = true
-                }
+                if (offsetX != 0f) close()
+                haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+                onActions()
             },
             modifier = Modifier
                 .offset { IntOffset(offsetX.roundToInt(), 0) }
@@ -237,7 +234,7 @@ fun SwipeableTaskRow(
                         } else {
                             null
                         },
-                        CustomAccessibilityAction(changeDateLabel) { dateEditOpen = true; true },
+                        CustomAccessibilityAction(actionsLabel) { onActions(); true },
                         CustomAccessibilityAction(deleteLabel) { onDelete(); true }
                     )
                 }
@@ -247,23 +244,12 @@ fun SwipeableTaskRow(
     if (datePickerOpen) {
         TaskDatePickerDialog(
             initialDate = today.plusDays(1),
+            firstSelectableDate = today,
             onDismiss = { datePickerOpen = false },
             onNext = { date ->
                 datePickerOpen = false
                 close()
                 onPostpone(date)
-            },
-            confirmLabel = R.string.action_done
-        )
-    }
-
-    if (dateEditOpen) {
-        TaskDatePickerDialog(
-            initialDate = task.date ?: today,
-            onDismiss = { dateEditOpen = false },
-            onNext = { date ->
-                dateEditOpen = false
-                if (date != task.date) onPostpone(date)
             },
             confirmLabel = R.string.action_done
         )
