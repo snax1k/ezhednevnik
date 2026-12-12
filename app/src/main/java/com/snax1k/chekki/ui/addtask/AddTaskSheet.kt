@@ -22,7 +22,6 @@ import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.shape.ZeroCornerSize
-import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
@@ -46,13 +45,11 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.focus.FocusDirection
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
@@ -459,7 +456,7 @@ private fun PrioritySelector(levels: List<Priority>, selected: Long, onSelect: (
 
 /**
  * Подзадачи: строки с полем и крестиком, внизу «Добавить подзадачу».
- * «Далее» на клавиатуре в последней заполненной подзадаче сразу добавляет следующую.
+ * Enter переносит текст на новую строку внутри подзадачи.
  */
 @Composable
 private fun SubtasksSection(
@@ -471,7 +468,6 @@ private fun SubtasksSection(
     onRemove: (Long) -> Unit,
     modifier: Modifier = Modifier
 ) {
-    val focusManager = LocalFocusManager.current
     Column(modifier) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             Text(
@@ -488,21 +484,14 @@ private fun SubtasksSection(
                 )
             }
         }
-        subtasks.forEachIndexed { index, subtask ->
+        subtasks.forEach { subtask ->
             key(subtask.id) {
                 SubtaskField(
                     subtask = subtask,
                     requestFocus = subtask.id == focusRequestId,
                     onFocusRequested = onFocusRequestHandled,
                     onChange = { onChange(subtask.id, it) },
-                    onRemove = { onRemove(subtask.id) },
-                    onNext = {
-                        when {
-                            index < subtasks.lastIndex -> focusManager.moveFocus(FocusDirection.Down)
-                            subtask.title.isNotBlank() -> onAdd()
-                            else -> focusManager.clearFocus()
-                        }
-                    }
+                    onRemove = { onRemove(subtask.id) }
                 )
             }
         }
@@ -516,8 +505,7 @@ private fun SubtaskField(
     requestFocus: Boolean,
     onFocusRequested: () -> Unit,
     onChange: (String) -> Unit,
-    onRemove: () -> Unit,
-    onNext: () -> Unit
+    onRemove: () -> Unit
 ) {
     val focusRequester = remember { FocusRequester() }
     if (requestFocus) {
@@ -545,9 +533,8 @@ private fun SubtaskField(
             label = stringResource(R.string.add_task_subtask_label),
             hint = stringResource(R.string.add_task_subtask_hint),
             textStyle = MaterialTheme.typography.bodyLarge.copy(color = MaterialTheme.colorScheme.onSurface),
-            imeAction = ImeAction.Next,
-            maxLines = 1,
-            keyboardActions = KeyboardActions(onNext = { onNext() }),
+            imeAction = ImeAction.Default,
+            maxLines = Int.MAX_VALUE,
             modifier = Modifier
                 .weight(1f)
                 .focusRequester(focusRequester)

@@ -794,7 +794,6 @@ private fun SubtasksCard(
     val saved = rows.filter { it.title.isNotBlank() }
     val done = saved.count { it.done }
     val progressDescription = stringResource(R.string.task_subtasks_progress, done, saved.size)
-    val focusManager = LocalFocusManager.current
     CardBlock(modifier) {
         Column(Modifier.padding(start = 16.dp, end = 16.dp, top = 12.dp)) {
             Row(
@@ -831,19 +830,9 @@ private fun SubtasksCard(
         }
         // Зона нажатия отметки 48 dp, а сам квадрат — на одной линии с заголовком (16 dp от края)
         Column(Modifier.padding(start = 2.dp, end = 4.dp, bottom = 4.dp)) {
-            rows.forEachIndexed { index, row ->
+            rows.forEach { row ->
                 key(row.key) {
-                    SubtaskRow(
-                        row = row,
-                        actions = actions,
-                        onNext = {
-                            when {
-                                row.title.isBlank() -> focusManager.clearFocus()
-                                index == rows.lastIndex -> actions.onAdd()
-                                else -> actions.onEdit(rows[index + 1])
-                            }
-                        }
-                    )
+                    SubtaskRow(row, actions)
                 }
             }
             AddSubtaskButton(onClick = actions.onAdd, contentPadding = PaddingValues(start = 14.dp))
@@ -856,7 +845,7 @@ private fun SubtasksCard(
  * название становится полем ввода, справа появляется крестик удаления.
  */
 @Composable
-private fun SubtaskRow(row: SubtaskRowUi, actions: SubtaskActions, onNext: () -> Unit) {
+private fun SubtaskRow(row: SubtaskRowUi, actions: SubtaskActions) {
     val colors = ChekkiTheme.colors
     val toggleDescription = stringResource(
         if (row.done) R.string.task_mark_undone else R.string.task_mark_done,
@@ -900,7 +889,7 @@ private fun SubtaskRow(row: SubtaskRowUi, actions: SubtaskActions, onNext: () ->
             }
         }
         if (row.isEditing) {
-            SubtaskTitleField(row, actions, onNext, Modifier.weight(1f))
+            SubtaskTitleField(row, actions, Modifier.weight(1f))
             Box(
                 Modifier
                     .size(48.dp)
@@ -935,7 +924,7 @@ private fun SubtaskRow(row: SubtaskRowUi, actions: SubtaskActions, onNext: () ->
 
 /** Поле названия подзадачи: курсор ставится сразу, уход курсора заканчивает правку. */
 @Composable
-private fun SubtaskTitleField(row: SubtaskRowUi, actions: SubtaskActions, onNext: () -> Unit, modifier: Modifier) {
+private fun SubtaskTitleField(row: SubtaskRowUi, actions: SubtaskActions, modifier: Modifier) {
     val focusRequester = remember { FocusRequester() }
     // Поле появляется уже без фокуса: заканчиваем правку, только если фокус у него был и ушёл
     var hadFocus by remember { mutableStateOf(false) }
@@ -951,9 +940,8 @@ private fun SubtaskTitleField(row: SubtaskRowUi, actions: SubtaskActions, onNext
         label = stringResource(R.string.add_task_subtask_label),
         hint = stringResource(R.string.add_task_subtask_hint),
         textStyle = MaterialTheme.typography.bodyLarge.copy(color = MaterialTheme.colorScheme.onSurface),
-        imeAction = ImeAction.Next,
-        maxLines = 1,
-        keyboardActions = KeyboardActions(onNext = { onNext() }),
+        imeAction = ImeAction.Default,
+        maxLines = Int.MAX_VALUE,
         modifier = modifier
             .padding(horizontal = 4.dp)
             .focusRequester(focusRequester)
